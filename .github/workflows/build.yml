@@ -1,8 +1,8 @@
 name: Fabriquer l'app
 
-# Chaque push sur main fabrique l'APK Android et l'app iPhone, puis les publie
-# dans une Release GitHub. Les pull requests ne fabriquent que l'APK (plus rapide
-# et économe en minutes macOS).
+# Chaque push sur main fabrique l'APK Android, l'app iPhone et l'app Windows, puis les publie
+# dans une Release GitHub. Les pull requests fabriquent l'APK et l'app Windows
+# (l'iPhone est sauté pour économiser les minutes macOS).
 
 on:
   push:
@@ -96,8 +96,37 @@ jobs:
           name: ios
           path: LemaireTV.ipa
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+
+      # Connexion directe au fournisseur depuis le PC, sans relais.
+      - run: flutter build windows --release --build-number=${{ github.run_number }}
+
+      # Dossier prêt à l'emploi : on dézippe et on lance LemaireTV.exe.
+      - name: Emballer en .zip
+        shell: pwsh
+        run: |
+          Rename-Item build/windows/x64/runner/Release LemaireTV
+          Compress-Archive -Path build/windows/x64/runner/LemaireTV -DestinationPath LemaireTV-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: LemaireTV-Windows.zip
+
   release:
-    needs: [android, ios]
+    needs: [android, ios, windows]
     if: github.event_name != 'pull_request' && !cancelled() && needs.android.result == 'success'
     runs-on: ubuntu-latest
     permissions:
@@ -115,4 +144,5 @@ jobs:
           files: |
             LemaireTV.apk
             LemaireTV.ipa
+            LemaireTV-Windows.zip
           fail_on_unmatched_files: false
