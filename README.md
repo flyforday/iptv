@@ -24,6 +24,8 @@ Les fichiers sont dans l'onglet **Releases** du dépôt (fabriqués automatiquem
   droit > Extraire tout) puis lancer `LemaireTV.exe` dans le dossier. L'app
   n'est pas signée : si Windows affiche « Windows a protégé votre ordinateur »,
   cliquer sur **Informations complémentaires** puis **Exécuter quand même**.
+  Ensuite, l'app propose elle-même les nouvelles versions au démarrage
+  (bouton « Mettre à jour », elle se remplace et redémarre seule).
 
 ## Développer
 

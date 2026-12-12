@@ -124,9 +124,8 @@ class UpdateService {
                     'tes profils et tes listes sont conservés.'
               : Platform.isWindows
               ? 'Une nouvelle version de Lemaire TV est disponible. '
-                    'Télécharge le zip, ferme Lemaire TV puis remplace '
-                    'l’ancien dossier par le nouveau. Tes profils et tes '
-                    'listes sont conservés.'
+                    'Elle se télécharge et Lemaire TV redémarre tout seul, '
+                    'tes profils et tes listes sont conservés.'
               : 'Une nouvelle version de Lemaire TV est disponible. '
                     'Télécharge-la puis réinstalle-la avec AltStore '
                     'ou Sideloadly, comme la première fois.',
@@ -138,13 +137,23 @@ class UpdateService {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(android ? 'Mettre à jour' : 'Télécharger'),
+            child: Text(
+              android || Platform.isWindows ? 'Mettre à jour' : 'Télécharger',
+            ),
           ),
         ],
       ),
     );
     if (ok != true || !context.mounted) return;
 
+    if (Platform.isWindows && release.zipUrl != null) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _WindowsUpdateDialog(url: release.zipUrl!),
+      );
+      return;
+    }
     if (!android || release.apkUrl == null) {
       await launchUrl(
         Uri.parse(
@@ -249,6 +258,157 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                 ),
                 const SizedBox(height: 10),
                 Text(p == null ? 'Préparation…' : '${(p * 100).round()} %'),
+              ],
+            ),
+      actions: [
+        if (_error != null) ...[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fermer'),
+          ),
+          FilledButton(onPressed: _start, child: const Text('Réessayer')),
+        ],
+      ],
+    );
+  }
+}
+
+/// Windows : télécharge le zip de la nouvelle version, puis un petit script
+/// PowerShell attend la fermeture de l'app, remplace les fichiers du dossier
+/// et relance Lemaire TV.
+class _WindowsUpdateDialog extends StatefulWidget {
+  final String url;
+
+  const _WindowsUpdateDialog({required this.url});
+
+  @override
+  State<_WindowsUpdateDialog> createState() => _WindowsUpdateDialogState();
+}
+
+class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
+  double? _progress;
+  String? _error;
+  bool _installing = false;
+
+  static const _script = r'''
+param([string]$Zip, [string]$Dest, [string]$Exe, [int]$AppPid)
+$ErrorActionPreference = 'Stop'
+try { Wait-Process -Id $AppPid -Timeout 30 -ErrorAction SilentlyContinue } catch {}
+Start-Sleep -Milliseconds 500
+$tmp = Join-Path $env:TEMP 'LemaireTV-maj'
+if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+Expand-Archive -Path $Zip -DestinationPath $tmp -Force
+$src = Join-Path $tmp 'LemaireTV'
+if (-not (Test-Path $src)) { $src = $tmp }
+for ($i = 0; $i -lt 10; $i++) {
+  try { Copy-Item -Path (Join-Path $src '*') -Destination $Dest -Recurse -Force; break }
+  catch { Start-Sleep -Seconds 1 }
+}
+Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $Zip -Force -ErrorAction SilentlyContinue
+Start-Process -FilePath $Exe
+''';
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _error = null;
+      _progress = null;
+      _installing = false;
+    });
+    final client = http.Client();
+    try {
+      final temp = Directory.systemTemp.path;
+      final zip = File('$temp\\LemaireTV-maj.zip');
+      final res = await client.send(http.Request('GET', Uri.parse(widget.url)));
+      if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
+      final total = res.contentLength ?? 0;
+      var received = 0;
+      final sink = zip.openWrite();
+      await for (final chunk in res.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total > 0 && mounted) {
+          setState(() => _progress = received / total);
+        }
+      }
+      await sink.close();
+      if (mounted) setState(() => _installing = true);
+
+      final script = File('$temp\\LemaireTV-maj.ps1');
+      await script.writeAsString(_script);
+      final exe = Platform.resolvedExecutable;
+      await Process.start(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-WindowStyle',
+          'Hidden',
+          '-File',
+          script.path,
+          '-Zip',
+          zip.path,
+          '-Dest',
+          File(exe).parent.path,
+          '-Exe',
+          exe,
+          '-AppPid',
+          '$pid',
+        ],
+        mode: ProcessStartMode.detached,
+      );
+      exit(0);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'La mise à jour a échoué. Vérifie ta connexion et réessaie.',
+        );
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _progress;
+    return AlertDialog(
+      title: Text(
+        _error != null
+            ? 'Mise à jour'
+            : _installing
+            ? 'Installation…'
+            : 'Téléchargement…',
+      ),
+      content: _error != null
+          ? Text(_error!)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: _installing ? null : p,
+                    minHeight: 6,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _installing
+                      ? 'Lemaire TV va redémarrer.'
+                      : p == null
+                      ? 'Préparation…'
+                      : '${(p * 100).round()} %',
+                ),
               ],
             ),
       actions: [
