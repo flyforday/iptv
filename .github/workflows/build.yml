@@ -97,7 +97,9 @@ jobs:
           path: LemaireTV.ipa
 
   windows:
-    runs-on: windows-latest
+    # windows-2022 : Flutter 3.35 ne reconnaît pas Visual Studio 2026
+    # installé sur windows-latest.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
