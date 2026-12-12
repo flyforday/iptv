@@ -14,6 +14,7 @@ class AppRelease {
   final String pageUrl;
   final String? apkUrl;
   final String? ipaUrl;
+  final String? zipUrl;
 
   const AppRelease({
     required this.build,
@@ -21,6 +22,7 @@ class AppRelease {
     required this.pageUrl,
     this.apkUrl,
     this.ipaUrl,
+    this.zipUrl,
   });
 }
 
@@ -62,6 +64,7 @@ class UpdateService {
           'https://github.com/$releasesRepo/releases/latest',
       apkUrl: asset('.apk'),
       ipaUrl: asset('.ipa'),
+      zipUrl: asset('.zip'),
     );
   }
 
@@ -80,7 +83,7 @@ class UpdateService {
 
   /// [silent] : ne rien afficher si l'app est à jour ou en cas d'erreur.
   static Future<void> check(BuildContext context, {bool silent = false}) async {
-    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (!Platform.isAndroid && !Platform.isIOS && !Platform.isWindows) return;
     AppRelease? release;
     int current = 0;
     try {
@@ -119,6 +122,11 @@ class UpdateService {
               ? 'Une nouvelle version de Lemaire TV est disponible. '
                     'Elle se télécharge et s’installe en un instant, '
                     'tes profils et tes listes sont conservés.'
+              : Platform.isWindows
+              ? 'Une nouvelle version de Lemaire TV est disponible. '
+                    'Télécharge le zip, ferme Lemaire TV puis remplace '
+                    'l’ancien dossier par le nouveau. Tes profils et tes '
+                    'listes sont conservés.'
               : 'Une nouvelle version de Lemaire TV est disponible. '
                     'Télécharge-la puis réinstalle-la avec AltStore '
                     'ou Sideloadly, comme la première fois.',
@@ -139,7 +147,10 @@ class UpdateService {
 
     if (!android || release.apkUrl == null) {
       await launchUrl(
-        Uri.parse(release.ipaUrl ?? release.pageUrl),
+        Uri.parse(
+          (Platform.isWindows ? release.zipUrl : release.ipaUrl) ??
+              release.pageUrl,
+        ),
         mode: LaunchMode.externalApplication,
       );
       return;

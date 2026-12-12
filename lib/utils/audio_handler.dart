@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:media_kit/media_kit.dart' hide Playlist;
 
 Future<MyAudioHandler> initAudioService() async {
+  // audio_service n'existe que sur Android, iOS et macOS : sur Windows et
+  // Linux, le lecteur fonctionne sans contrôles système.
+  if (Platform.isWindows || Platform.isLinux) return MyAudioHandler();
   return await AudioService.init(
     builder: () => MyAudioHandler(),
     config: const AudioServiceConfig(

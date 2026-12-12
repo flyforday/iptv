@@ -20,6 +20,10 @@ Les fichiers sont dans l'onglet **Releases** du dépôt (fabriqués automatiquem
   identifiant Apple gratuit. Avec un compte gratuit, Apple limite l'app à
   7 jours : il suffit de la réinstaller (ou d'utiliser AltStore, qui la
   renouvelle tout seul).
+- **PC Windows** : télécharger `LemaireTV-Windows.zip`, le dézipper (clic
+  droit > Extraire tout) puis lancer `LemaireTV.exe` dans le dossier. L'app
+  n'est pas signée : si Windows affiche « Windows a protégé votre ordinateur »,
+  cliquer sur **Informations complémentaires** puis **Exécuter quand même**.
 
 ## Développer
 
