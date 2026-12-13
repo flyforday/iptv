@@ -56,6 +56,7 @@ dependencies:
   package_info_plus: ^8.0.0
   ota_update: ^7.1.0
   wakelock_plus: ^1.2.5
+  archive: ^4.0.7
 
 dependency_overrides:
   media_kit:
