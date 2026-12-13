@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
@@ -41,7 +42,9 @@ class UpdateService {
   static Future<AppRelease?> latest() async {
     final res = await http
         .get(
-          Uri.parse('https://api.github.com/repos/$releasesRepo/releases/latest'),
+          Uri.parse(
+            'https://api.github.com/repos/$releasesRepo/releases/latest',
+          ),
           headers: {'Accept': 'application/vnd.github+json'},
         )
         .timeout(const Duration(seconds: 10));
@@ -60,7 +63,8 @@ class UpdateService {
     return AppRelease(
       build: build,
       name: data['name']?.toString() ?? 'v$build',
-      pageUrl: data['html_url']?.toString() ??
+      pageUrl:
+          data['html_url']?.toString() ??
           'https://github.com/$releasesRepo/releases/latest',
       apkUrl: asset('.apk'),
       ipaUrl: asset('.ipa'),
@@ -292,24 +296,9 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
   String? _error;
   bool _installing = false;
 
-  static const _script = r'''
-param([string]$Zip, [string]$Dest, [string]$Exe, [int]$AppPid)
-$ErrorActionPreference = 'Stop'
-try { Wait-Process -Id $AppPid -Timeout 30 -ErrorAction SilentlyContinue } catch {}
-Start-Sleep -Milliseconds 500
-$tmp = Join-Path $env:TEMP 'LemaireTV-maj'
-if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-Expand-Archive -Path $Zip -DestinationPath $tmp -Force
-$src = Join-Path $tmp 'LemaireTV'
-if (-not (Test-Path $src)) { $src = $tmp }
-for ($i = 0; $i -lt 10; $i++) {
-  try { Copy-Item -Path (Join-Path $src '*') -Destination $Dest -Recurse -Force; break }
-  catch { Start-Sleep -Seconds 1 }
-}
-Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item $Zip -Force -ErrorAction SilentlyContinue
-Start-Process -FilePath $Exe
-''';
+  final _log = StringBuffer();
+
+  void _note(String line) => _log.writeln('${DateTime.now()} $line');
 
   @override
   void initState() {
@@ -317,18 +306,37 @@ Start-Process -FilePath $Exe
     _start();
   }
 
+  Future<void> _saveLog() async {
+    try {
+      await File(
+        '${Directory.systemTemp.path}\\LemaireTV-maj.log',
+      ).writeAsString(_log.toString());
+    } catch (_) {}
+  }
+
+  /// Tout se fait dans l'app, sans script externe : téléchargement,
+  /// décompression, remplacement des fichiers puis relance.
+  /// Windows interdit d'écraser un .exe ou une .dll en cours d'utilisation,
+  /// mais autorise à les renommer : l'ancien fichier devient « .old »
+  /// (supprimé au lancement suivant) et le nouveau prend sa place.
   Future<void> _start() async {
     setState(() {
       _error = null;
       _progress = null;
       _installing = false;
     });
+    _log.clear();
     final client = http.Client();
     try {
       final temp = Directory.systemTemp.path;
       final zip = File('$temp\\LemaireTV-maj.zip');
+      _note('Téléchargement ${widget.url}');
       final res = await client.send(http.Request('GET', Uri.parse(widget.url)));
-      if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
+      if (res.statusCode != 200) {
+        throw _UpdateError(
+          'Le téléchargement a échoué (code ${res.statusCode}).',
+        );
+      }
       final total = res.contentLength ?? 0;
       var received = 0;
       final sink = zip.openWrite();
@@ -340,43 +348,103 @@ Start-Process -FilePath $Exe
         }
       }
       await sink.close();
+      _note('Zip reçu : $received octets');
       if (mounted) setState(() => _installing = true);
 
-      final script = File('$temp\\LemaireTV-maj.ps1');
-      await script.writeAsString(_script);
+      // Décompression.
+      final unpack = Directory('$temp\\LemaireTV-maj');
+      if (unpack.existsSync()) unpack.deleteSync(recursive: true);
+      unpack.createSync(recursive: true);
+      await extractFileToDisk(zip.path, unpack.path);
+      var src = Directory('${unpack.path}\\LemaireTV');
+      if (!File('${src.path}\\LemaireTV.exe').existsSync()) src = unpack;
+      if (!File('${src.path}\\LemaireTV.exe').existsSync()) {
+        throw _UpdateError('Le fichier téléchargé est incomplet.');
+      }
+      _note('Décompressé dans ${src.path}');
+
+      // Remplacement des fichiers qui ont changé.
       final exe = Platform.resolvedExecutable;
-      await Process.start(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-WindowStyle',
-          'Hidden',
-          '-File',
-          script.path,
-          '-Zip',
-          zip.path,
-          '-Dest',
-          File(exe).parent.path,
-          '-Exe',
+      final dest = File(exe).parent.path;
+      var replaced = 0;
+      for (final entity in src.listSync(recursive: true)) {
+        if (entity is! File) continue;
+        final rel = entity.path.substring(src.path.length + 1);
+        final target = File('$dest\\$rel');
+        if (target.existsSync() && await _sameContent(entity, target)) {
+          continue;
+        }
+        target.parent.createSync(recursive: true);
+        if (target.existsSync()) {
+          final old = File('${target.path}.old');
+          try {
+            if (old.existsSync()) old.deleteSync();
+          } catch (_) {}
+          try {
+            target.renameSync(old.path);
+          } catch (e) {
+            _note('Renommage impossible $rel : $e');
+          }
+        }
+        try {
+          entity.copySync(target.path);
+          replaced++;
+        } catch (e) {
+          _note('Copie impossible $rel : $e');
+          throw _UpdateError(
+            'Impossible de remplacer les fichiers de Lemaire TV. '
+            'Déplace le dossier LemaireTV dans « Documents », '
+            'puis relance l’app depuis là.',
+          );
+        }
+      }
+      _note('$replaced fichiers remplacés dans $dest');
+      try {
+        unpack.deleteSync(recursive: true);
+        zip.deleteSync();
+      } catch (_) {}
+
+      // Relance de la nouvelle version, puis fermeture de celle-ci.
+      try {
+        await Process.start(
           exe,
-          '-AppPid',
-          '$pid',
-        ],
-        mode: ProcessStartMode.detached,
-      );
+          const [],
+          workingDirectory: dest,
+          mode: ProcessStartMode.detached,
+        );
+      } catch (e) {
+        _note('Relance directe impossible : $e');
+        await Process.start('explorer.exe', [
+          exe,
+        ], mode: ProcessStartMode.detached);
+      }
+      _note('Relancé');
+      await _saveLog();
       exit(0);
-    } catch (_) {
+    } catch (e) {
+      _note('Erreur : $e');
+      await _saveLog();
       if (mounted) {
         setState(
-          () => _error =
-              'La mise à jour a échoué. Vérifie ta connexion et réessaie.',
+          () => _error = e is _UpdateError
+              ? e.message
+              : 'La mise à jour a échoué. Vérifie ta connexion et réessaie.\n'
+                    '($e)',
         );
       }
     } finally {
       client.close();
     }
+  }
+
+  static Future<bool> _sameContent(File a, File b) async {
+    if (a.lengthSync() != b.lengthSync()) return false;
+    final x = await a.readAsBytes();
+    final y = await b.readAsBytes();
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
+    }
+    return true;
   }
 
   @override
@@ -424,4 +492,29 @@ Start-Process -FilePath $Exe
       ],
     );
   }
+}
+
+class _UpdateError implements Exception {
+  final String message;
+
+  const _UpdateError(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Au démarrage sur Windows : supprime les anciens fichiers « .old »
+/// laissés par la dernière mise à jour.
+void cleanupWindowsUpdate() {
+  if (!Platform.isWindows) return;
+  try {
+    final dir = File(Platform.resolvedExecutable).parent;
+    for (final f in dir.listSync(recursive: true)) {
+      if (f is File && f.path.endsWith('.old')) {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
 }

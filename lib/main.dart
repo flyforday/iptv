@@ -1,3 +1,4 @@
+import 'package:another_iptv_player/services/update_service.dart';
 import 'package:another_iptv_player/ui/widgets/app_scroll_behavior.dart';
 import 'package:another_iptv_player/controllers/playlist_controller.dart';
 import 'package:another_iptv_player/screens/app_initializer_screen.dart';
@@ -14,6 +15,7 @@ import 'ui/app_routes.dart';
 
 Future<void> main() async {
   await setupServiceLocator();
+  cleanupWindowsUpdate();
   runApp(
     MultiProvider(
       providers: [
