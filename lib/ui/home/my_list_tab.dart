@@ -1,3 +1,4 @@
+import 'package:another_iptv_player/ui/widgets/arrow_scroller.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/watch_history_controller.dart';
@@ -246,13 +247,16 @@ class _CustomListRow extends StatelessWidget {
           else
             SizedBox(
               height: PosterShape.poster.heightFor(width),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: sizes.gutter),
-                itemCount: list.items.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, i) =>
-                    itemBuilder(context, list.items[i], width),
+              child: ArrowScroller(
+                builder: (context, scrollCtrl) => ListView.separated(
+                  controller: scrollCtrl,
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: sizes.gutter),
+                  itemCount: list.items.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) =>
+                      itemBuilder(context, list.items[i], width),
+                ),
               ),
             ),
         ],

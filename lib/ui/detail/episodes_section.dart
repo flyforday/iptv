@@ -1,3 +1,4 @@
+import 'package:another_iptv_player/ui/widgets/arrow_scroller.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/app_themes.dart';
@@ -61,12 +62,11 @@ class _EpisodesSectionState extends State<EpisodesSection> {
     final current = (_season != null && seasons.contains(_season))
         ? _season!
         : (widget.initialSeason != null &&
-                  seasons.contains(widget.initialSeason))
-              ? widget.initialSeason!
-              : seasons.first;
-    final list =
-        widget.episodes.where((e) => e.season == current).toList()
-          ..sort((a, b) => a.number.compareTo(b.number));
+              seasons.contains(widget.initialSeason))
+        ? widget.initialSeason!
+        : seasons.first;
+    final list = widget.episodes.where((e) => e.season == current).toList()
+      ..sort((a, b) => a.number.compareTo(b.number));
     final gutter = MediaQuery.sizeOf(context).width >= 700 ? 32.0 : 16.0;
 
     return Column(
@@ -86,24 +86,30 @@ class _EpisodesSectionState extends State<EpisodesSection> {
         if (seasons.length > 1)
           SizedBox(
             height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              itemCount: seasons.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final s = seasons[i];
-                final selected = s == current;
-                return ChoiceChip(
-                  label: Text('Saison $s'),
-                  selected: selected,
-                  onSelected: (_) => setState(() => _season = s),
-                  labelStyle: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : theme.colorScheme.onSurface,
-                  ),
-                );
-              },
+            child: ArrowScroller(
+              compact: true,
+              builder: (context, scrollCtrl) => ListView.separated(
+                controller: scrollCtrl,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                itemCount: seasons.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final s = seasons[i];
+                  final selected = s == current;
+                  return ChoiceChip(
+                    label: Text('Saison $s'),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _season = s),
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? Colors.white
+                          : theme.colorScheme.onSurface,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         const SizedBox(height: 12),
@@ -166,7 +172,10 @@ class _EpisodeTile extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.45),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.2),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.2,
+                              ),
                             ),
                             child: const Icon(
                               Icons.play_arrow_rounded,

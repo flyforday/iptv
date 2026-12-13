@@ -1,3 +1,4 @@
+import 'package:another_iptv_player/ui/widgets/arrow_scroller.dart';
 import 'package:another_iptv_player/utils/title_cleaner.dart';
 import 'package:another_iptv_player/l10n/localization_extension.dart';
 import 'package:flutter/material.dart';
@@ -93,26 +94,30 @@ class _CategoryDetailViewState extends State<_CategoryDetailView> {
   }
 
   Widget _buildGenreSelector(CategoryDetailController controller) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          ChoiceChip(
-            label: Text(context.loc.all),
-            selected: controller.selectedGenre == null,
-            onSelected: (_) => controller.filterByGenre(null),
-          ),
-          ...controller.genres.map(
-                (g) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: ChoiceChip(
-                label: Text(_capitalizeGenre(g)),
-                selected: controller.selectedGenre == g,
-                onSelected: (_) => controller.filterByGenre(g),
+    return ArrowScroller(
+      compact: true,
+      builder: (context, scrollCtrl) => SingleChildScrollView(
+        controller: scrollCtrl,
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ChoiceChip(
+              label: Text(context.loc.all),
+              selected: controller.selectedGenre == null,
+              onSelected: (_) => controller.filterByGenre(null),
+            ),
+            ...controller.genres.map(
+              (g) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  label: Text(_capitalizeGenre(g)),
+                  selected: controller.selectedGenre == g,
+                  onSelected: (_) => controller.filterByGenre(g),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -167,11 +172,11 @@ class _CategoryDetailViewState extends State<_CategoryDetailView> {
     return genre
         .split(' ')
         .map((word) {
-      if (word.isEmpty) return word;
-      final first = word.characters.first.toUpperCase();
-      final rest = word.characters.skip(1).join();
-      return '$first$rest';
-    })
+          if (word.isEmpty) return word;
+          final first = word.characters.first.toUpperCase();
+          final rest = word.characters.skip(1).join();
+          return '$first$rest';
+        })
         .join(' ');
   }
 }

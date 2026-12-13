@@ -35,6 +35,9 @@ import 'package:another_iptv_player/controllers/playlist_controller.dart';
 import 'package:another_iptv_player/l10n/app_localizations.dart';
 import 'package:another_iptv_player/ui/profiles/add_profile_screen.dart';
 import 'package:another_iptv_player/ui/profiles/profiles_view.dart';
+import 'package:another_iptv_player/ui/widgets/app_scroll_behavior.dart';
+import 'package:another_iptv_player/widgets/category_detail/content_grid.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -252,6 +255,7 @@ Widget _app(Brightness b, Widget home) => MaterialApp(
     GlobalWidgetsLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
   ],
+  scrollBehavior: const AppScrollBehavior(),
   theme: AppThemes.lightTheme,
   darkTheme: AppThemes.darkTheme,
   themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
@@ -489,6 +493,7 @@ class _Device {
 
 const _phone = _Device('phone', Size(393, 852), 3, 59);
 const _tablet = _Device('tablet', Size(1180, 820), 2, 24);
+const _pc = _Device('pc', Size(1366, 768), 1, 0);
 
 void main() {
   setUpAll(() async {
@@ -524,6 +529,8 @@ void main() {
     tester.view.viewPadding = FakeViewPadding(top: d.topPadding * d.ratio);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(b, build(d.topPadding + 56)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(
       find.byType(MaterialApp),
@@ -583,5 +590,40 @@ void main() {
   }
   testWidgets('accueil tablette', (t) async {
     await shoot(t, 'accueil', _tablet, Brightness.dark, (i) => _shell(index: 0, topInset: i));
+  });
+  // Ordinateur Windows : flèches sur les rangées, barres de défilement
+  // visibles, grille de chaînes sans grands vides.
+  testWidgets('accueil pc', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await shoot(t, 'accueil', _pc, Brightness.dark, (i) => _shell(index: 0, topInset: i));
+    debugDefaultTargetPlatformOverride = null;
+  });
+  testWidgets('chaines pc', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await shoot(t, 'chaines', _pc, Brightness.dark, (_) => Scaffold(
+      appBar: AppBar(title: const Text('SPORTS HD | TV')),
+      body: ContentGrid(items: _range(_channel, 0, 40), onItemTap: (_) {}),
+    ));
+    debugDefaultTargetPlatformOverride = null;
+  });
+  testWidgets('rangees pc', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await shoot(t, 'rangees', _pc, Brightness.dark, (_) => Scaffold(
+      body: ListView(
+        children: [
+          for (final title in ['Films populaires', 'Nouveautés', 'Action'])
+            MediaRow<ContentItem>(
+              title: title,
+              items: _range(_movie, 0, 14),
+              itemBuilder: (context, item, width) => PosterCard(
+                title: item.name,
+                imageUrl: item.imagePath,
+                width: width,
+              ),
+            ),
+        ],
+      ),
+    ));
+    debugDefaultTargetPlatformOverride = null;
   });
 }

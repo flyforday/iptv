@@ -112,6 +112,16 @@ class UpdateService {
 
   static Future<void> _offer(BuildContext context, AppRelease release) async {
     final android = Platform.isAndroid;
+    // Windows : aucune question, la mise à jour se fait toute seule
+    // (téléchargement, remplacement, redémarrage).
+    if (Platform.isWindows && release.zipUrl != null) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _WindowsUpdateDialog(url: release.zipUrl!),
+      );
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -146,14 +156,6 @@ class UpdateService {
     );
     if (ok != true || !context.mounted) return;
 
-    if (Platform.isWindows && release.zipUrl != null) {
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _WindowsUpdateDialog(url: release.zipUrl!),
-      );
-      return;
-    }
     if (!android || release.apkUrl == null) {
       await launchUrl(
         Uri.parse(
@@ -386,7 +388,7 @@ Start-Process -FilePath $Exe
             ? 'Mise à jour'
             : _installing
             ? 'Installation…'
-            : 'Téléchargement…',
+            : 'Mise à jour de Lemaire TV…',
       ),
       content: _error != null
           ? Text(_error!)
