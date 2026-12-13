@@ -1,3 +1,4 @@
+import 'package:another_iptv_player/ui/widgets/arrow_scroller.dart';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -388,30 +389,34 @@ class _InfoBlock extends StatelessWidget {
         ),
         if (view.versions.length > 1) ...[
           const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Text(
-                  'Version',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                for (var i = 0; i < view.versions.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(view.versions[i]),
-                      selected: i == view.selectedVersion,
-                      onSelected: view.onVersion == null
-                          ? null
-                          : (_) => view.onVersion!(i),
+          ArrowScroller(
+            compact: true,
+            builder: (context, scrollCtrl) => SingleChildScrollView(
+              controller: scrollCtrl,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Text(
+                    'Version',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: muted,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
+                  const SizedBox(width: 10),
+                  for (var i = 0; i < view.versions.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(view.versions[i]),
+                        selected: i == view.selectedVersion,
+                        onSelected: view.onVersion == null
+                            ? null
+                            : (_) => view.onVersion!(i),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
