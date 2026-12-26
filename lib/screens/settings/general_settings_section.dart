@@ -73,7 +73,7 @@ class _GeneralSettingsWidgetState extends State<GeneralSettingsWidget> {
         _seekGesture = seekGesture;
         _speedUpOnLongPress = speedUpOnLongPress;
         _seekOnDoubleTap = seekOnDoubleTap;
-        _appVersion = '${packageInfo.version} (${packageInfo.buildNumber})';
+        _appVersion = 'Version ${packageInfo.buildNumber}';
         _isLoading = false;
       });
     } catch (e) {
