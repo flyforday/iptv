@@ -23,6 +23,11 @@ import 'package:another_iptv_player/models/watch_history.dart';
 import 'package:another_iptv_player/services/app_state.dart';
 import 'package:another_iptv_player/ui/detail/detail_view.dart';
 import 'package:another_iptv_player/ui/detail/episodes_section.dart';
+import 'package:another_iptv_player/models/epg_program.dart';
+import 'package:another_iptv_player/ui/guide/channel_guide_view.dart';
+import 'package:another_iptv_player/ui/guide/guide_banner.dart';
+import 'package:another_iptv_player/ui/guide/guide_channels_screen.dart';
+import 'package:another_iptv_player/ui/guide/replay_screen.dart';
 import 'package:another_iptv_player/ui/home/catalog_view.dart';
 import 'package:another_iptv_player/ui/widgets/media_row.dart';
 import 'package:another_iptv_player/ui/home/home_feed.dart';
@@ -156,6 +161,7 @@ ContentItem _channel(int i) => ContentItem(
     streamIcon: _logo(i),
     categoryId: '1',
     epgChannelId: '',
+    archiveDays: const [7, 7, 0, 1, 7, 0, 3, 0][i % 8],
   ),
 );
 
@@ -306,6 +312,7 @@ Widget _shell({required int index, required double topInset}) => MainShell(
       selectedIcon: Icons.live_tv_rounded,
       builder: (_) => CatalogView(
         shape: PosterShape.channel,
+        header: GuideBanner(onTap: () {}),
         categories: [
           _cat('Généralistes', _range(_channel, 0, 8), CategoryType.live),
           _cat('Sport', _range(_channel, 1, 8), CategoryType.live),
@@ -482,6 +489,64 @@ Widget _seriesDetail() => DetailView(
   ),
 );
 
+Widget _guide({int archiveDays = 7}) {
+  final now = DateTime(2026, 12, 27, 21, 40);
+  final programs = [
+    for (var d = -8; d <= 1; d++)
+      for (final (h, m, minutes, title, text) in [
+        (6, 30, 150, 'Le Matin', 'Actualité, météo et invités.'),
+        (9, 0, 180, 'Les Chemins du Sud', 'Série. Une famille reprend un mas.'),
+        (12, 0, 60, 'Midi Cuisine', 'Trois recettes de saison.'),
+        (13, 0, 45, 'Le Journal de 13 h', 'Toute l’actualité.'),
+        (13, 45, 135, 'Marée Haute', 'Téléfilm. Un phare, un secret.'),
+        (16, 0, 210, 'Grand Format', 'Documentaire. Au cœur des volcans.'),
+        (20, 0, 55, 'Le Journal de 20 h', 'Toute l’actualité.'),
+        (20, 55, 125, 'La Dernière Course', 'Film. Un pilote revient en piste.'),
+        (23, 0, 90, 'Nuit du Sport', 'Résumés et analyses.'),
+      ])
+        EpgProgram(
+          title: title,
+          description: text,
+          start: DateTime(2026, 12, 27 + d, h, m),
+          end: DateTime(2026, 12, 27 + d, h, m + minutes),
+        ),
+  ];
+  return Scaffold(
+    appBar: AppBar(
+      title: const Text('Info 24'),
+      leading: const BackButton(),
+      actions: [
+        TextButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.live_tv_rounded),
+          label: const Text('Direct'),
+        ),
+        const SizedBox(width: 8),
+      ],
+    ),
+    body: ChannelGuideView(
+      programs: programs,
+      archiveDays: archiveDays,
+      now: now,
+      onReplay: (_) {},
+      onWatchLive: () {},
+    ),
+  );
+}
+
+Widget _guideChannels() => Scaffold(
+  appBar: AppBar(title: const Text('Guide et replay')),
+  body: GuideChannelsView(
+    categories: [
+      for (final (i, name) in ['Généralistes', 'Sport', 'Cinéma'].indexed)
+        GuideCategory(name, [
+          for (final c in _range(_channel, i, 8)) c.liveStream!,
+        ]),
+    ],
+    onOpen: (_) {},
+  ),
+);
+
 class _Device {
   final String name;
   final Size size;
@@ -565,6 +630,36 @@ void main() {
       await shoot(t, 'listes', _phone, b, (_) => _movieDetail(withSheet: true));
     });
   }
+  for (final b in Brightness.values) {
+    testWidgets('guide ${b.name}', (t) async {
+      await shoot(t, 'guide', _phone, b, (_) => _guide());
+    });
+    testWidgets('guide chaines ${b.name}', (t) async {
+      await shoot(t, 'guide_chaines', _phone, b, (_) => _guideChannels());
+    });
+  }
+  testWidgets('guide sans replay', (t) async {
+    await shoot(t, 'guide_sans_replay', _phone, Brightness.dark, (_) => _guide(archiveDays: 0));
+  });
+  testWidgets('fin de replay', (t) async {
+    await shoot(t, 'replay_indisponible', _phone, Brightness.dark, (_) => Scaffold(
+      backgroundColor: Colors.black,
+      body: ReplayEndView(
+        failed: true,
+        programTitle: 'La Dernière Course',
+        nextTitle: null,
+        onBack: () {},
+        onLive: () {},
+        onRestart: () {},
+        onNext: () {},
+      ),
+    ));
+  });
+  testWidgets('guide pc', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await shoot(t, 'guide', _pc, Brightness.dark, (_) => _guide());
+    debugDefaultTargetPlatformOverride = null;
+  });
   testWidgets('film tablette', (t) async {
     await shoot(t, 'film', _tablet, Brightness.dark, (_) => _movieDetail());
   });

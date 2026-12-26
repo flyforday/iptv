@@ -1,6 +1,7 @@
 import 'package:another_iptv_player/repositories/user_preferences.dart';
 import 'package:another_iptv_player/services/player_state.dart';
 import 'package:another_iptv_player/widgets/player-buttons/back_button_widget.dart';
+import 'package:another_iptv_player/widgets/player-buttons/live_guide_button.dart';
 import 'package:another_iptv_player/widgets/player-buttons/video_channel_selector_widget.dart';
 import 'package:another_iptv_player/widgets/player-buttons/video_favorite_widget.dart';
 import 'package:another_iptv_player/widgets/player-buttons/video_info_widget.dart';
@@ -107,6 +108,7 @@ class _VideoWidgetState extends State<VideoWidget> {
             topButtonBar: [
             BackButtonWidget(),
             Expanded(child: VideoTitleWidget()),
+            const LiveGuideButton(),
             VideoInfoWidget(),
             VideoChannelSelectorWidget(
               queue: PlayerState.queue,
@@ -131,6 +133,7 @@ class _VideoWidgetState extends State<VideoWidget> {
           topButtonBar: [
             BackButtonWidget(),
             Expanded(child: VideoTitleWidget()),
+            const LiveGuideButton(),
             VideoInfoWidget(),
             VideoChannelSelectorWidget(
               queue: PlayerState.queue,
@@ -160,6 +163,7 @@ class _VideoWidgetState extends State<VideoWidget> {
             topButtonBar: [
               BackButtonWidget(),
               Expanded(child: VideoTitleWidget()),
+              const LiveGuideButton(),
               VideoInfoWidget(),
               VideoChannelSelectorWidget(
                 queue: PlayerState.queue,
@@ -175,6 +179,7 @@ class _VideoWidgetState extends State<VideoWidget> {
             topButtonBar: [
               BackButtonWidget(),
               Expanded(child: VideoTitleWidget()),
+              const LiveGuideButton(),
               VideoInfoWidget(),
               VideoChannelSelectorWidget(
                 queue: PlayerState.queue,

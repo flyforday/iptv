@@ -11,6 +11,7 @@ import 'package:another_iptv_player/models/vod_streams.dart';
 import 'package:another_iptv_player/models/series.dart';
 import 'package:another_iptv_player/utils/type_convertions.dart';
 import '../models/category_type.dart';
+import '../models/epg_program.dart';
 import '../services/service_locator.dart';
 import 'package:another_iptv_player/services/event_bus.dart';
 
@@ -113,6 +114,108 @@ class IptvRepository {
       print('Live Channels Error: $e');
       return null;
     }
+  }
+
+  /// Complète la profondeur de replay des chaînes enregistrées avant l'arrivée
+  /// du replay. Ne fait rien si elle est déjà connue. Renvoie vrai si des
+  /// chaînes ont été mises à jour.
+  Future<bool> ensureArchiveInfo() {
+    return _archiveInfo ??= _loadArchiveInfo().whenComplete(
+      () => _archiveInfo = null,
+    );
+  }
+
+  Future<bool>? _archiveInfo;
+
+  Future<bool> _loadArchiveInfo() async {
+    try {
+      if (!await _database.hasUnknownArchiveDays(_playlistId)) return false;
+      final response = await _makeRequest(
+        'player_api.php',
+        additionalParams: {'action': 'get_live_streams'},
+      );
+      if (response.statusCode != 200) return false;
+      final data = json.decode(response.body);
+      if (data is! List || data.isEmpty) return false;
+      await _database.updateArchiveDays(_playlistId, {
+        for (final e in data.whereType<Map<String, dynamic>>())
+          safeString(e['stream_id']): LiveStream.archiveDaysFromJson(e),
+      });
+      return true;
+    } catch (e) {
+      // Pas de message d'erreur brut : il contiendrait l'adresse et les codes.
+      print('Archive info error: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  final Map<String, (DateTime, List<EpgProgram>)> _guides = {};
+
+  /// Guide complet d'une chaîne, passé compris, trié par heure de début.
+  /// Lève une exception si le fournisseur ne répond pas.
+  Future<List<EpgProgram>> getChannelGuide(
+    String streamId, {
+    bool forceRefresh = false,
+  }) async {
+    final cached = _guides[streamId];
+    if (!forceRefresh &&
+        cached != null &&
+        DateTime.now().difference(cached.$1) < const Duration(minutes: 15)) {
+      return cached.$2;
+    }
+    final response = await _makeRequest(
+      'player_api.php',
+      additionalParams: {
+        'action': 'get_simple_data_table',
+        'stream_id': streamId,
+      },
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    final programs = EpgProgram.listFromJson(
+      json.decode(utf8.decode(response.bodyBytes, allowMalformed: true)),
+    );
+    _guides[streamId] = (DateTime.now(), programs);
+    return programs;
+  }
+
+  Duration? _serverUtcOffset;
+
+  /// Adresse de replay d'un programme (format `timeshift` de Xtream Codes).
+  Future<String> getReplayUrl(String streamId, EpgProgram program) async {
+    return buildTimeshiftUrl(
+      baseUrl: _config.baseUrl,
+      username: _config.username,
+      password: _config.password,
+      streamId: streamId,
+      program: program,
+      serverOffset: await _getServerUtcOffset(),
+      now: DateTime.now(),
+    );
+  }
+
+  /// Décalage entre l'heure du serveur et UTC : les adresses de replay
+  /// s'écrivent à l'heure du serveur, pas à celle de l'appareil.
+  Future<Duration> _getServerUtcOffset() async {
+    final known = _serverUtcOffset;
+    if (known != null) return known;
+    final response = await _makeRequest(
+      'player_api.php',
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    final data = json.decode(response.body);
+    final info = data is Map ? data['server_info'] : null;
+    final offset = info is Map
+        ? serverUtcOffset(
+            safeString(info['time_now']),
+            safeInt(info['timestamp_now']),
+          )
+        : null;
+    // Serveur muet sur son heure : on suppose le même fuseau que l'appareil.
+    return _serverUtcOffset = offset ?? DateTime.now().timeZoneOffset;
   }
 
   Future<List<LiveStream>?> getLiveChannels({

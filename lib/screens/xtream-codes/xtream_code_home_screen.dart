@@ -10,6 +10,8 @@ import 'package:another_iptv_player/screens/xtream-codes/xtream_code_playlist_se
 import 'package:another_iptv_player/services/app_state.dart';
 import 'package:another_iptv_player/utils/navigate_by_content_type.dart';
 
+import '../../ui/guide/guide_banner.dart';
+import '../../ui/guide/guide_channels_screen.dart';
 import '../../ui/home/catalog_view.dart';
 import '../../ui/home/main_shell.dart';
 import '../../ui/home/my_list_tab.dart';
@@ -44,6 +46,8 @@ class _XtreamCodeHomeScreenState extends State<XtreamCodeHomeScreen> {
     );
     AppState.xtreamCodeRepository = repository;
     _controller = XtreamCodeHomeController(false);
+    // Prêt en avance : le guide s'ouvrira sans attendre.
+    repository.ensureArchiveInfo();
   }
 
   @override
@@ -126,6 +130,14 @@ class _XtreamCodeHomeScreenState extends State<XtreamCodeHomeScreen> {
                 builder: (context) => CatalogView(
                   categories: controller.liveCategories ?? const [],
                   shape: PosterShape.channel,
+                  header: GuideBanner(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GuideChannelsScreen(),
+                      ),
+                    ),
+                  ),
                   onOpen: (item) => navigateByContentType(context, item),
                   onSeeAll: _openCategory,
                 ),

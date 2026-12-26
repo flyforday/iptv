@@ -14,6 +14,9 @@ class CatalogView extends StatelessWidget {
   final void Function(CategoryViewModel category) onSeeAll;
   final String emptyMessage;
 
+  /// Affiché au-dessus des rangées et défile avec elles.
+  final Widget? header;
+
   const CatalogView({
     super.key,
     required this.categories,
@@ -21,6 +24,7 @@ class CatalogView extends StatelessWidget {
     required this.onSeeAll,
     this.shape = PosterShape.poster,
     this.emptyMessage = 'Rien à afficher pour le moment.',
+    this.header,
   });
 
   @override
@@ -41,9 +45,10 @@ class CatalogView extends StatelessWidget {
     }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 24),
-      itemCount: categories.length,
+      itemCount: categories.length + (header == null ? 0 : 1),
       itemBuilder: (context, i) {
-        final category = categories[i];
+        if (header != null && i == 0) return header!;
+        final category = categories[header == null ? i : i - 1];
         return MediaRow<ContentItem>(
           title: cleanTitle(category.category.categoryName),
           items: shape == PosterShape.channel
@@ -60,6 +65,7 @@ class CatalogView extends StatelessWidget {
             imageUrl: item.imagePath,
             width: width,
             shape: shape,
+            hasReplay: item.liveStream?.hasReplay ?? false,
             onTap: () => onOpen(item),
           ),
         );
