@@ -307,7 +307,7 @@ async function viewHome() {
   }
   const mine = myList.all().filter((i) => i.type !== 'live');
   const heroHtml = hero
-    ? `<section class="hero">${remember(hero) && ''}<img src="${esc(api.img(hero.img))}" alt="">
+    ? `<section class="hero">${remember(hero) && ''}<img class="bg" src="${esc(api.img(hero.img))}" alt=""><img class="poster" src="${esc(api.img(hero.img))}" alt="">
         <div class="info"><h2>${esc(cleanTitle(hero.name))}</h2>
         <div class="actions">
           <button class="round" data-toggle-list="${hero.type}:${esc(hero.id)}">${icon(myList.has(hero) ? 'check' : 'add')}Ma liste</button>

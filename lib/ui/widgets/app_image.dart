@@ -8,12 +8,14 @@ typedef AppImageBuilder =
       BuildContext context,
       String url,
       BoxFit fit,
+      Alignment alignment,
       Widget Function(BuildContext) fallback,
     );
 
 class AppImage extends StatelessWidget {
   final String? url;
   final BoxFit fit;
+  final Alignment alignment;
   final WidgetBuilder fallback;
   final int? cacheWidth;
 
@@ -22,6 +24,7 @@ class AppImage extends StatelessWidget {
     required this.url,
     required this.fallback,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.cacheWidth,
   });
 
@@ -35,10 +38,11 @@ class AppImage extends StatelessWidget {
       return fallback(context);
     }
     final override = debugBuilder;
-    if (override != null) return override(context, u, fit, fallback);
+    if (override != null) return override(context, u, fit, alignment, fallback);
     return CachedNetworkImage(
       imageUrl: u,
       fit: fit,
+      alignment: alignment,
       memCacheWidth: cacheWidth,
       fadeInDuration: const Duration(milliseconds: 180),
       placeholder: (context, _) => Container(

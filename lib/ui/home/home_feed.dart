@@ -80,7 +80,9 @@ class HomeFeedView extends StatelessWidget {
       rows.add(
         HeroBanner(
           title: hero.name,
-          imageUrl: heroImage(hero),
+          posterUrl: hero.imagePath,
+          backdropUrl: heroBackdrop(hero),
+          topInset: topInset,
           tagline: heroTagline(hero),
           inList: heroInList,
           onPlay: () => actions.playItem(hero),
@@ -206,12 +208,12 @@ class HomeFeedView extends StatelessWidget {
     );
   }
 
-  static String? heroImage(ContentItem item) {
+  static String? heroBackdrop(ContentItem item) {
     final backdrops = item.seriesStream?.backdropPath;
     if (backdrops != null && backdrops.isNotEmpty && backdrops.first.isNotEmpty) {
       return backdrops.first;
     }
-    return item.imagePath;
+    return null;
   }
 
   static String heroTagline(ContentItem item) {

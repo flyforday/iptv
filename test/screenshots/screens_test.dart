@@ -181,17 +181,34 @@ List<ContentItem> _range(ContentItem Function(int) f, int start, int n) => [
   for (var i = start; i < start + n; i++) f(i),
 ];
 
-HomeFeedData _homeData() {
-  final hero = ContentItem(
+// Une série a une image large, un film n'a souvent que sa jaquette.
+final _backdropHero = ContentItem(
+  's4',
+  'Fracture américaine',
+  _poster(4),
+  ContentType.series,
+  seriesStream: SeriesStream(
+    playlistId: 'demo',
+    seriesId: 's4',
+    name: 'Fracture américaine',
+    cover: _poster(4),
+    genre: 'Documentaire',
+    releaseDate: '2026-03-01',
+    backdropPath: const ['https://test/backdrop.jpg'],
+  ),
+);
+
+HomeFeedData _homeData({bool backdrop = false}) {
+  final hero = backdrop ? _backdropHero : ContentItem(
     'm4',
     'Horizon',
-    'https://test/backdrop.jpg',
+    _poster(4),
     ContentType.vod,
     containerExtension: 'mkv',
     vodStream: VodStream(
       streamId: 'm4',
       name: 'Horizon',
-      streamIcon: 'https://test/backdrop.jpg',
+      streamIcon: _poster(4),
       categoryId: '1',
       rating: '8',
       rating5based: 4,
@@ -268,7 +285,11 @@ Widget _app(Brightness b, Widget home) => MaterialApp(
   home: home,
 );
 
-Widget _shell({required int index, required double topInset}) => MainShell(
+Widget _shell({
+  required int index,
+  required double topInset,
+  bool backdrop = false,
+}) => MainShell(
   initialIndex: index,
   profileInitial: 'L',
   onSearch: () {},
@@ -280,7 +301,7 @@ Widget _shell({required int index, required double topInset}) => MainShell(
       selectedIcon: Icons.home_rounded,
       overlayTopBar: true,
       builder: (_) => HomeFeedView(
-        data: _homeData(),
+        data: _homeData(backdrop: backdrop),
         actions: _actions,
         topInset: topInset,
       ),
@@ -557,6 +578,10 @@ class _Device {
 }
 
 const _phone = _Device('phone', Size(393, 852), 3, 59);
+const _android = _Device('android', Size(360, 740), 2, 24);
+const _landscape = _Device('paysage', Size(800, 360), 2, 24);
+const _tabletPortrait = _Device('tablette_portrait', Size(820, 1180), 1, 24);
+const _pcFullHd = _Device('pc_fullhd', Size(1920, 1050), 1, 0);
 const _tablet = _Device('tablet', Size(1180, 820), 2, 24);
 const _pc = _Device('pc', Size(1366, 768), 1, 0);
 
@@ -573,10 +598,10 @@ void main() {
       password: 'p',
       createdAt: DateTime(2026),
     );
-    AppImage.debugBuilder = (context, url, fit, fallback) {
+    AppImage.debugBuilder = (context, url, fit, alignment, fallback) {
       final img = _images[url];
       if (img == null) return fallback(context);
-      return RawImage(image: img, fit: fit, width: double.infinity, height: double.infinity);
+      return RawImage(image: img, fit: fit, alignment: alignment, width: double.infinity, height: double.infinity);
     };
   });
 
@@ -686,6 +711,21 @@ void main() {
   testWidgets('accueil tablette', (t) async {
     await shoot(t, 'accueil', _tablet, Brightness.dark, (i) => _shell(index: 0, topInset: i));
   });
+  // Bannière de l'accueil : jaquette (film) et image large (série).
+  for (final d in [_phone, _android, _landscape, _tabletPortrait, _tablet, _pc, _pcFullHd]) {
+    for (final b in Brightness.values) {
+      for (final backdrop in [false, true]) {
+        testWidgets('banniere ${d.name} ${b.name} $backdrop', (t) async {
+          if (d.topPadding == 0) {
+            debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          }
+          await shoot(t, backdrop ? 'banniere_large' : 'banniere_jaquette', d, b,
+              (i) => _shell(index: 0, topInset: i, backdrop: backdrop));
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
+    }
+  }
   // Ordinateur Windows : flèches sur les rangées, barres de défilement
   // visibles, grille de chaînes sans grands vides.
   testWidgets('accueil pc', (t) async {
