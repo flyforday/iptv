@@ -46,6 +46,9 @@ class PosterCard extends StatelessWidget {
   final String? subtitle;
   final bool selected;
 
+  /// Petite horloge sur les chaînes qui proposent le replay.
+  final bool hasReplay;
+
   const PosterCard({
     super.key,
     required this.title,
@@ -57,6 +60,7 @@ class PosterCard extends StatelessWidget {
     this.progress,
     this.subtitle,
     this.selected = false,
+    this.hasReplay = false,
   });
 
   static const _radius = 10.0;
@@ -229,19 +233,36 @@ class PosterCard extends StatelessWidget {
                 ),
               ),
               padding: const EdgeInsets.all(14),
-              child: AppImage(
-                url: imageUrl,
-                fit: BoxFit.contain,
-                cacheWidth: (width * 2.5).round(),
-                fallback: (context) => Center(
-                  child: Text(
-                    _initials(cleanTitle(title)),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: AppColors.pink,
-                      fontWeight: FontWeight.w800,
+              child: Stack(
+                clipBehavior: Clip.none,
+                fit: StackFit.expand,
+                children: [
+                  AppImage(
+                    url: imageUrl,
+                    fit: BoxFit.contain,
+                    cacheWidth: (width * 2.5).round(),
+                    fallback: (context) => Center(
+                      child: Text(
+                        _initials(cleanTitle(title)),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: AppColors.pink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (hasReplay)
+                    const Positioned(
+                      top: -9,
+                      right: -9,
+                      child: Icon(
+                        Icons.history_rounded,
+                        size: 17,
+                        color: AppColors.pink,
+                        semanticLabel: 'Replay disponible',
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 6),

@@ -2347,6 +2347,17 @@ class $LiveStreamsTable extends LiveStreams
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _archiveDaysMeta = const VerificationMeta(
+    'archiveDays',
+  );
+  @override
+  late final GeneratedColumn<int> archiveDays = GeneratedColumn<int>(
+    'archive_days',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _playlistIdMeta = const VerificationMeta(
     'playlistId',
   );
@@ -2377,6 +2388,7 @@ class $LiveStreamsTable extends LiveStreams
     streamIcon,
     categoryId,
     epgChannelId,
+    archiveDays,
     playlistId,
     createdAt,
   ];
@@ -2435,6 +2447,15 @@ class $LiveStreamsTable extends LiveStreams
     } else if (isInserting) {
       context.missing(_epgChannelIdMeta);
     }
+    if (data.containsKey('archive_days')) {
+      context.handle(
+        _archiveDaysMeta,
+        archiveDays.isAcceptableOrUnknown(
+          data['archive_days']!,
+          _archiveDaysMeta,
+        ),
+      );
+    }
     if (data.containsKey('playlist_id')) {
       context.handle(
         _playlistIdMeta,
@@ -2478,6 +2499,10 @@ class $LiveStreamsTable extends LiveStreams
         DriftSqlType.string,
         data['${effectivePrefix}epg_channel_id'],
       )!,
+      archiveDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}archive_days'],
+      ),
       playlistId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}playlist_id'],
@@ -2501,6 +2526,9 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
   final String streamIcon;
   final String categoryId;
   final String epgChannelId;
+
+  /// Jours de replay ; null tant que le fournisseur n'a pas été interrogé.
+  final int? archiveDays;
   final String playlistId;
   final DateTime createdAt;
   const LiveStreamsData({
@@ -2509,6 +2537,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
     required this.streamIcon,
     required this.categoryId,
     required this.epgChannelId,
+    this.archiveDays,
     required this.playlistId,
     required this.createdAt,
   });
@@ -2520,6 +2549,9 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
     map['stream_icon'] = Variable<String>(streamIcon);
     map['category_id'] = Variable<String>(categoryId);
     map['epg_channel_id'] = Variable<String>(epgChannelId);
+    if (!nullToAbsent || archiveDays != null) {
+      map['archive_days'] = Variable<int>(archiveDays);
+    }
     map['playlist_id'] = Variable<String>(playlistId);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -2532,6 +2564,9 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
       streamIcon: Value(streamIcon),
       categoryId: Value(categoryId),
       epgChannelId: Value(epgChannelId),
+      archiveDays: archiveDays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archiveDays),
       playlistId: Value(playlistId),
       createdAt: Value(createdAt),
     );
@@ -2548,6 +2583,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
       streamIcon: serializer.fromJson<String>(json['streamIcon']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       epgChannelId: serializer.fromJson<String>(json['epgChannelId']),
+      archiveDays: serializer.fromJson<int?>(json['archiveDays']),
       playlistId: serializer.fromJson<String>(json['playlistId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -2561,6 +2597,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
       'streamIcon': serializer.toJson<String>(streamIcon),
       'categoryId': serializer.toJson<String>(categoryId),
       'epgChannelId': serializer.toJson<String>(epgChannelId),
+      'archiveDays': serializer.toJson<int?>(archiveDays),
       'playlistId': serializer.toJson<String>(playlistId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -2572,6 +2609,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
     String? streamIcon,
     String? categoryId,
     String? epgChannelId,
+    Value<int?> archiveDays = const Value.absent(),
     String? playlistId,
     DateTime? createdAt,
   }) => LiveStreamsData(
@@ -2580,6 +2618,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
     streamIcon: streamIcon ?? this.streamIcon,
     categoryId: categoryId ?? this.categoryId,
     epgChannelId: epgChannelId ?? this.epgChannelId,
+    archiveDays: archiveDays.present ? archiveDays.value : this.archiveDays,
     playlistId: playlistId ?? this.playlistId,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -2596,6 +2635,9 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
       epgChannelId: data.epgChannelId.present
           ? data.epgChannelId.value
           : this.epgChannelId,
+      archiveDays: data.archiveDays.present
+          ? data.archiveDays.value
+          : this.archiveDays,
       playlistId: data.playlistId.present
           ? data.playlistId.value
           : this.playlistId,
@@ -2611,6 +2653,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
           ..write('streamIcon: $streamIcon, ')
           ..write('categoryId: $categoryId, ')
           ..write('epgChannelId: $epgChannelId, ')
+          ..write('archiveDays: $archiveDays, ')
           ..write('playlistId: $playlistId, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -2624,6 +2667,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
     streamIcon,
     categoryId,
     epgChannelId,
+    archiveDays,
     playlistId,
     createdAt,
   );
@@ -2636,6 +2680,7 @@ class LiveStreamsData extends DataClass implements Insertable<LiveStreamsData> {
           other.streamIcon == this.streamIcon &&
           other.categoryId == this.categoryId &&
           other.epgChannelId == this.epgChannelId &&
+          other.archiveDays == this.archiveDays &&
           other.playlistId == this.playlistId &&
           other.createdAt == this.createdAt);
 }
@@ -2646,6 +2691,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
   final Value<String> streamIcon;
   final Value<String> categoryId;
   final Value<String> epgChannelId;
+  final Value<int?> archiveDays;
   final Value<String> playlistId;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -2655,6 +2701,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
     this.streamIcon = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.epgChannelId = const Value.absent(),
+    this.archiveDays = const Value.absent(),
     this.playlistId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2665,6 +2712,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
     required String streamIcon,
     required String categoryId,
     required String epgChannelId,
+    this.archiveDays = const Value.absent(),
     required String playlistId,
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2680,6 +2728,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
     Expression<String>? streamIcon,
     Expression<String>? categoryId,
     Expression<String>? epgChannelId,
+    Expression<int>? archiveDays,
     Expression<String>? playlistId,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -2690,6 +2739,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
       if (streamIcon != null) 'stream_icon': streamIcon,
       if (categoryId != null) 'category_id': categoryId,
       if (epgChannelId != null) 'epg_channel_id': epgChannelId,
+      if (archiveDays != null) 'archive_days': archiveDays,
       if (playlistId != null) 'playlist_id': playlistId,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -2702,6 +2752,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
     Value<String>? streamIcon,
     Value<String>? categoryId,
     Value<String>? epgChannelId,
+    Value<int?>? archiveDays,
     Value<String>? playlistId,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
@@ -2712,6 +2763,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
       streamIcon: streamIcon ?? this.streamIcon,
       categoryId: categoryId ?? this.categoryId,
       epgChannelId: epgChannelId ?? this.epgChannelId,
+      archiveDays: archiveDays ?? this.archiveDays,
       playlistId: playlistId ?? this.playlistId,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -2736,6 +2788,9 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
     if (epgChannelId.present) {
       map['epg_channel_id'] = Variable<String>(epgChannelId.value);
     }
+    if (archiveDays.present) {
+      map['archive_days'] = Variable<int>(archiveDays.value);
+    }
     if (playlistId.present) {
       map['playlist_id'] = Variable<String>(playlistId.value);
     }
@@ -2756,6 +2811,7 @@ class LiveStreamsCompanion extends UpdateCompanion<LiveStreamsData> {
           ..write('streamIcon: $streamIcon, ')
           ..write('categoryId: $categoryId, ')
           ..write('epgChannelId: $epgChannelId, ')
+          ..write('archiveDays: $archiveDays, ')
           ..write('playlistId: $playlistId, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -11454,6 +11510,7 @@ typedef $$LiveStreamsTableCreateCompanionBuilder =
       required String streamIcon,
       required String categoryId,
       required String epgChannelId,
+      Value<int?> archiveDays,
       required String playlistId,
       Value<DateTime> createdAt,
       Value<int> rowid,
@@ -11465,6 +11522,7 @@ typedef $$LiveStreamsTableUpdateCompanionBuilder =
       Value<String> streamIcon,
       Value<String> categoryId,
       Value<String> epgChannelId,
+      Value<int?> archiveDays,
       Value<String> playlistId,
       Value<DateTime> createdAt,
       Value<int> rowid,
@@ -11501,6 +11559,11 @@ class $$LiveStreamsTableFilterComposer
 
   ColumnFilters<String> get epgChannelId => $composableBuilder(
     column: $table.epgChannelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get archiveDays => $composableBuilder(
+    column: $table.archiveDays,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11549,6 +11612,11 @@ class $$LiveStreamsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get archiveDays => $composableBuilder(
+    column: $table.archiveDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get playlistId => $composableBuilder(
     column: $table.playlistId,
     builder: (column) => ColumnOrderings(column),
@@ -11587,6 +11655,11 @@ class $$LiveStreamsTableAnnotationComposer
 
   GeneratedColumn<String> get epgChannelId => $composableBuilder(
     column: $table.epgChannelId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get archiveDays => $composableBuilder(
+    column: $table.archiveDays,
     builder: (column) => column,
   );
 
@@ -11635,6 +11708,7 @@ class $$LiveStreamsTableTableManager
                 Value<String> streamIcon = const Value.absent(),
                 Value<String> categoryId = const Value.absent(),
                 Value<String> epgChannelId = const Value.absent(),
+                Value<int?> archiveDays = const Value.absent(),
                 Value<String> playlistId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -11644,6 +11718,7 @@ class $$LiveStreamsTableTableManager
                 streamIcon: streamIcon,
                 categoryId: categoryId,
                 epgChannelId: epgChannelId,
+                archiveDays: archiveDays,
                 playlistId: playlistId,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -11655,6 +11730,7 @@ class $$LiveStreamsTableTableManager
                 required String streamIcon,
                 required String categoryId,
                 required String epgChannelId,
+                Value<int?> archiveDays = const Value.absent(),
                 required String playlistId,
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -11664,6 +11740,7 @@ class $$LiveStreamsTableTableManager
                 streamIcon: streamIcon,
                 categoryId: categoryId,
                 epgChannelId: epgChannelId,
+                archiveDays: archiveDays,
                 playlistId: playlistId,
                 createdAt: createdAt,
                 rowid: rowid,

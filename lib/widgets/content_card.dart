@@ -35,6 +35,7 @@ class ContentCard extends StatelessWidget {
                 ? PosterShape.channel
                 : PosterShape.poster,
             selected: isSelected,
+            hasReplay: content.liveStream?.hasReplay ?? false,
             onTap: onTap,
           ),
         );

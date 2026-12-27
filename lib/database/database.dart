@@ -122,6 +122,9 @@ class LiveStreams extends Table {
 
   TextColumn get epgChannelId => text()();
 
+  /// Jours de replay ; null tant que le fournisseur n'a pas été interrogé.
+  IntColumn get archiveDays => integer().nullable()();
+
   TextColumn get playlistId => text()(); // Ekstra property
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
@@ -489,7 +492,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   // === PLAYLIST İŞLEMLERİ ===
 
@@ -964,12 +967,50 @@ class AppDatabase extends _$AppDatabase {
             categoryId: Value(liveStream.categoryId),
             epgChannelId: Value(liveStream.epgChannelId),
             playlistId: Value(liveStream.playlistId ?? ''),
+            archiveDays: Value(liveStream.archiveDays),
           ),
         )
         .toList();
 
     await batch((batch) {
       batch.insertAllOnConflictUpdate(this.liveStreams, liveStreamsCompanions);
+    });
+  }
+
+  /// Vrai si la profondeur de replay n'a jamais été demandée (chaînes
+  /// enregistrées par une version de l'app sans replay).
+  Future<bool> hasUnknownArchiveDays(String playlistId) async {
+    final row =
+        await (select(liveStreams)
+              ..where(
+                (ls) =>
+                    ls.playlistId.equals(playlistId) & ls.archiveDays.isNull(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Enregistre la profondeur de replay sans toucher au reste des chaînes.
+  Future<void> updateArchiveDays(
+    String playlistId,
+    Map<String, int> daysByStreamId,
+  ) async {
+    await transaction(() async {
+      await (update(liveStreams)
+            ..where((ls) => ls.playlistId.equals(playlistId)))
+          .write(const LiveStreamsCompanion(archiveDays: Value(0)));
+      await batch((batch) {
+        daysByStreamId.forEach((streamId, days) {
+          if (days <= 0) return;
+          batch.update(
+            liveStreams,
+            LiveStreamsCompanion(archiveDays: Value(days)),
+            where: (ls) =>
+                ls.playlistId.equals(playlistId) & ls.streamId.equals(streamId),
+          );
+        });
+      });
     });
   }
 
@@ -1680,11 +1721,25 @@ class AppDatabase extends _$AppDatabase {
       }
 
       if (from <= 8) {
-        await m.addColumn(vodStreams, vodStreams.genre);
-        await m.addColumn(vodStreams, vodStreams.youtubeTrailer);
+        // Les bases créées en version 8 ont déjà ces colonnes.
+        await _addColumnIfMissing(m, vodStreams, vodStreams.genre);
+        await _addColumnIfMissing(m, vodStreams, vodStreams.youtubeTrailer);
+        await _addColumnIfMissing(m, liveStreams, liveStreams.archiveDays);
       }
     },
   );
+
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo table,
+    GeneratedColumn column,
+  ) async {
+    final columns = await customSelect(
+      'PRAGMA table_info(${table.actualTableName})',
+    ).get();
+    if (columns.any((c) => c.read<String>('name') == column.name)) return;
+    await m.addColumn(table, column);
+  }
 
   Future<void> deleteDatabase() async {
     await close();
