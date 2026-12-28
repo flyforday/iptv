@@ -57,6 +57,7 @@ dependencies:
   ota_update: ^7.1.0
   wakelock_plus: ^1.2.5
   archive: ^4.0.7
+  crypto: any
 
 dependency_overrides:
   media_kit:
