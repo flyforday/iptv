@@ -369,6 +369,22 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
       _progress = null;
       _installing = false;
     });
+    try {
+      await WindowsUpdater.exclusive(_download);
+    } catch (e) {
+      _note('Erreur : $e');
+      if (mounted) {
+        setState(
+          () => _error = e is UpdateError
+              ? e.message
+              : 'La mise à jour a échoué. Vérifie ta connexion et réessaie.\n'
+                    '($e)',
+        );
+      }
+    }
+  }
+
+  Future<void> _download() async {
     final client = http.Client();
     try {
       final exe = Platform.resolvedExecutable;
@@ -443,16 +459,6 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
       }
       _note('Relancé');
       exit(0);
-    } catch (e) {
-      _note('Erreur : $e');
-      if (mounted) {
-        setState(
-          () => _error = e is UpdateError
-              ? e.message
-              : 'La mise à jour a échoué. Vérifie ta connexion et réessaie.\n'
-                    '($e)',
-        );
-      }
     } finally {
       client.close();
     }

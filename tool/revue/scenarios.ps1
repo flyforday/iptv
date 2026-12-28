@@ -17,11 +17,13 @@ function Hashes([string]$dir) {
   $h
 }
 Unpack $Pr1 "$work\pr1"; Unpack $Pr60 "$work\pr60"; Unpack $V53 "$work\v53"
-# Cible des essais bloqués : la v53 avec une police d'icônes différente,
-# comme une version qui ajoute une icône.
-Copy-Item "$work\v53" "$work\cible" -Recurse
-$otf = "$work\cible\LemaireTV\data\flutter_assets\fonts\MaterialIcons-Regular.otf"
-[IO.File]::WriteAllBytes($otf, [IO.File]::ReadAllBytes($otf) + [byte]0)
+# Cible des essais bloqués : la même app avec quelques octets de plus dans des
+# fichiers qu'une vraie version change (code, icônes, bibliothèques).
+Copy-Item "$work\pr60" "$work\cible" -Recurse
+foreach ($f in 'data\app.so', 'data\flutter_assets\fonts\MaterialIcons-Regular.otf', 'connectivity_plus_plugin.dll', 'url_launcher_windows_plugin.dll') {
+  $x = "$work\cible\LemaireTV\$f"
+  [IO.File]::WriteAllBytes($x, [IO.File]::ReadAllBytes($x) + [byte[]](0, 0, 0, 0))
+}
 Compress-Archive "$work\cible\LemaireTV" "$work\cible.zip" -Force
 $H = @{ pr1 = Hashes "$work\pr1\LemaireTV"; pr60 = Hashes "$work\pr60\LemaireTV"; v53 = Hashes "$work\v53\LemaireTV"; cible = Hashes "$work\cible\LemaireTV" }
 $Z = @{ pr1 = $Pr1; pr60 = $Pr60; v53 = $V53; cible = "$work\cible.zip" }
@@ -55,7 +57,7 @@ function State([string]$from, [string]$to) {
   $s = if (-not $dB) { 'NOUVELLE VERSION COMPLETE' } elseif (-not $dA) { 'ANCIENNE VERSION INTACTE' } else { "MELANGE (manquants: $($miss -join ', ') ; differents de l'ancienne: $($dA -join ', '))" }
   "$s ; restes=$($rest.Count)"
 }
-function Essai([string]$name, [string]$from, [string]$to, [string]$mode = 'ok', [double]$sec = 0, [string]$lock, [int]$launches = 1, [double[]]$also = @(), [int]$wait = 35, [switch]$Heal) {
+function Essai([string]$name, [string]$from, [string]$to, [string]$mode = 'ok', [double]$sec = 0, [string]$lock, [int]$launches = 1, [double[]]$also = @(), [int]$wait = 35, [switch]$Heal, [switch]$Antivirus, [string]$veut = 'NOUVELLE') {
   Write-Host "`n===== $name"
   Stop-App
   Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item "$work\profil" $data -Recurse
@@ -64,6 +66,18 @@ function Essai([string]$name, [string]$from, [string]$to, [string]$mode = 'ok', 
   Serve $Z[$to] $mode $sec
   $held = $null
   if ($lock) { $held = [IO.File]::Open((Join-Path $app $lock), 'Open', 'Read', 'Read'); Write-Host "bloque : $lock" }
+  $av = $null
+  if ($Antivirus) {
+    # Tient le nouvel app.so dès qu'il est en place, pendant 4 s.
+    $av = Start-ThreadJob {
+      $f = $using:app + '\data\app.so'; $n = $using:H; $size = (Get-Item ($using:work + '\cible\LemaireTV\data\app.so')).Length
+      while ($true) {
+        try { if ((Get-Item $f -ErrorAction Stop).Length -eq $size) { $h = [IO.File]::Open($f, 'Open', 'Read', 'Read'); break } } catch {}
+        Start-Sleep -Milliseconds 5
+      }
+      $a = Get-Date -Format HH:mm:ss.fff; Start-Sleep 4; $h.Close(); "antivirus : app.so tenu de $a a $(Get-Date -Format HH:mm:ss.fff)"
+    }
+  }
   for ($i = 1; $i -le $launches; $i++) {
     if ($i -gt 1) { Stop-App }
     Write-Host "lancement $i a $(Get-Date -Format HH:mm:ss.fff)"
@@ -73,14 +87,21 @@ function Essai([string]$name, [string]$from, [string]$to, [string]$mode = 'ok', 
   }
   $open = (App-Procs).Count
   Stop-App
-  $r = "[$name] version=$(if (Test-Path $exe) { Build-Of $exe } else { 'EXE ABSENT' }) ; fenetres=$open ; profil=$(Test-FakeProfile) ; $(State $from $to)"
+  if ($av) { Receive-Job $av | Write-Host; Remove-Job $av -Force }
+  $etat = State $from $to
+  $kept = Test-FakeProfile
+  $bon = $etat.StartsWith($veut) -and $open -gt 0 -and $kept
+  $r = "[$name] version=$(if (Test-Path $exe) { Build-Of $exe } else { 'EXE ABSENT' }) ; fenetres=$open ; profil=$kept ; $etat"
   if (Test-Path $log) { Get-Content $log -Encoding utf8 | ForEach-Object { "   $_".Substring(0, [Math]::Min(230, "   $_".Length)) } | Write-Host }
   Get-Content "$work\srv.txt" -ErrorAction SilentlyContinue | ForEach-Object { "   serveur $_" } | Write-Host
   if ($held) { $held.Close() }
   if ($Heal) {
     $null = Start-Process $exe -PassThru; Start-Sleep $wait
-    $r += " || fichier libere puis relance : fenetres=$((App-Procs).Count) ; "; Stop-App; $r += State $from $to
+    $n = (App-Procs).Count; Stop-App; $etat = State $from $to
+    $r += " || fichier libere puis relance : fenetres=$n ; $etat"
+    $bon = $bon -and $n -gt 0 -and $etat.StartsWith('NOUVELLE')
   }
+  $r = "$(if ($bon) { 'OK' } else { 'ECHEC' }) $r"
   Write-Host "BILAN $r"
   $script:all += $r
 }
@@ -93,12 +114,14 @@ switch ($Groupe) {
   'normal' {
     Essai '1 v53 vers PR, ancien programme de maj' v53 pr60
     Essai '2 PR vers PR, puis nettoyage' pr1 pr60
-    Essai '3 zip abime' pr1 pr60 -mode abime
-    Essai '4 telechargement coupe' pr1 pr60 -mode coupe
+    Essai '3 zip abime' pr1 pr60 -mode abime -veut ANCIENNE
+    Essai '4 telechargement coupe' pr1 pr60 -mode coupe -veut ANCIENNE
   }
-  'bloque' { Essai '5 fichier bloque, trois lancements' pr1 cible -lock $last -launches 3 -wait 16 }
+  'bloque' { Essai '5 fichier bloque, trois lancements' pr1 cible -lock $last -launches 3 -wait 16 -veut ANCIENNE
+    Essai '10 fichier bloque et antivirus pendant le retour arriere' pr1 cible -lock $last -Antivirus -veut ANCIENNE -Heal
+  }
   'dix-secondes' {
-    foreach ($s in 2.5, 3.25, 4, 4.75, 5.5) { Essai "6 fichier bloque vers 10 s (telechargement $s s)" pr1 cible -sec $s -lock $last -wait 22 -Heal }
+    foreach ($s in 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5) { Essai "6 fichier bloque vers 10 s (telechargement $s s)" pr1 cible -sec $s -lock $last -wait 22 -veut ANCIENNE -Heal }
   }
   'deux-fenetres' {
     Essai '7 deux fenetres ensemble' pr1 cible -also 0
@@ -109,3 +132,5 @@ switch ($Groupe) {
 Stop-Process -Id $script:srv.Id -Force
 Write-Host "`n######## RESUME"
 $script:all | ForEach-Object { Write-Host $_ }
+if ($script:all -match '^ECHEC') { exit 1 }
+exit 0

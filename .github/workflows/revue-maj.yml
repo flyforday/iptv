@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: revue-maj
@@ -28,6 +29,7 @@ jobs:
           "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter test test/windows_updater_test.dart
       - run: flutter build windows --release --build-number=1
       - shell: pwsh
         run: ./tool/windows/emballer.ps1 -Zip pr1.zip
@@ -39,19 +41,6 @@ jobs:
           name: builds
           path: pr*.zip
 
-  tests:
-    runs-on: windows-2022
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - shell: pwsh
-        run: |
-          git clone --depth 1 -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
-          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - run: flutter pub get
-      - run: dart run build_runner build --delete-conflicting-outputs
-      - run: flutter test test/revue_updater_test.dart
-
   essais:
     needs: windows
     runs-on: windows-2022
@@ -60,11 +49,26 @@ jobs:
       fail-fast: false
       matrix:
         groupe: [normal, bloque, dix-secondes, deux-fenetres]
+        depart: [corrige]
+        include:
+          - {groupe: dix-secondes, depart: temoin}
+          - {groupe: bloque, depart: temoin}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: builds
+      # Témoin : l'app d'avant la correction, au même moment.
+      - if: matrix.depart == 'temoin'
+        uses: actions/download-artifact@v4
+        with:
+          name: builds
+          path: avant
+          run-id: 52306436151
+          github-token: ${{ github.token }}
+      - if: matrix.depart == 'temoin'
+        shell: pwsh
+        run: Copy-Item avant/pr1.zip pr1.zip -Force
       - name: Essais
         shell: pwsh
         run: |
