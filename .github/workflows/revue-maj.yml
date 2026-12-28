@@ -2,15 +2,18 @@ name: Revue de la mise à jour Windows
 
 # Essais de relecture, sur une machine jetable. Ne publie rien.
 on:
-  push:
-    branches: [claude/project-thread-ijmlsn]
+  pull_request:
+    paths:
+      - lib/services/*update*
+      - tool/revue/**
+      - .github/workflows/revue-maj.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: revue-maj
+  group: revue-maj-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -49,26 +52,11 @@ jobs:
       fail-fast: false
       matrix:
         groupe: [normal, bloque, dix-secondes, deux-fenetres]
-        depart: [corrige]
-        include:
-          - {groupe: dix-secondes, depart: temoin}
-          - {groupe: bloque, depart: temoin}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: builds
-      # Témoin : l'app d'avant la correction, au même moment.
-      - if: matrix.depart == 'temoin'
-        uses: actions/download-artifact@v4
-        with:
-          name: builds
-          path: avant
-          run-id: 52306436151
-          github-token: ${{ github.token }}
-      - if: matrix.depart == 'temoin'
-        shell: pwsh
-        run: Copy-Item avant/pr1.zip pr1.zip -Force
       - name: Essais
         shell: pwsh
         run: |
