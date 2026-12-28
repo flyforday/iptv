@@ -1,0 +1,27 @@
+name: Essai de mise à jour Windows
+
+on:
+  push:
+    branches: [claude/project-thread-7ve0mv]
+
+jobs:
+  anciennes:
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [v43, v45, v47, v49, v51]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $click = '${{ matrix.from }}' -eq 'v43'
+          ./tool/windows/test_update.ps1 -From ${{ matrix.from }} -Expect 53 -ClickUpdate:$click
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-${{ matrix.from }}
+          path: resultat
