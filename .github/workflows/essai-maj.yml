@@ -55,6 +55,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Chaque essai part d'un Windows sans profil.
+          Remove-Item "$env:APPDATA\Lemaire" -Recurse -Force -ErrorAction SilentlyContinue
           $n = (gh api repos/${{ github.repository }}/releases/latest --jq .tag_name).TrimStart('v')
           ./tool/windows/test_update.ps1 -FromZip essai.zip -Expect $n -Out resultat/maj
 
@@ -62,11 +64,12 @@ jobs:
         if: '!cancelled()'
         shell: pwsh
         run: |
+          Remove-Item "$env:APPDATA\Lemaire" -Recurse -Force -ErrorAction SilentlyContinue
           ./tool/windows/test_reinstall.ps1 -From v45 -ToZip essai.zip -Out resultat/reinstallation
           if ($LASTEXITCODE) { exit 1 }
-          . ./tool/windows/commun.ps1
-          Remove-Item (Split-Path $db) -Recurse -Force
-          $v53 = Get-Pack v53
+          Remove-Item "$env:APPDATA\Lemaire" -Recurse -Force -ErrorAction SilentlyContinue
+          $v53 = "$env:RUNNER_TEMP\v53.zip"
+          Invoke-WebRequest https://github.com/flyforday/iptv/releases/download/v53/LemaireTV-Windows.zip -OutFile $v53
           ./tool/windows/test_reinstall.ps1 -From v45 -ToZip $v53 -Out resultat/reinstallation-53
 
       - uses: actions/upload-artifact@v4
