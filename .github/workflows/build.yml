@@ -116,15 +116,15 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
 
+      # Rien n'est publié si un test échoue.
+      - run: flutter test
+
       # Connexion directe au fournisseur depuis le PC, sans relais.
       - run: flutter build windows --release --build-number=${{ github.run_number }}
 
-      # Dossier prêt à l'emploi : on dézippe et on lance LemaireTV.exe.
       - name: Emballer en .zip
         shell: pwsh
-        run: |
-          Rename-Item build/windows/x64/runner/Release LemaireTV
-          Compress-Archive -Path build/windows/x64/runner/LemaireTV -DestinationPath LemaireTV-Windows.zip
+        run: ./tool/windows/emballer.ps1
 
       - uses: actions/upload-artifact@v4
         with:
@@ -133,7 +133,7 @@ jobs:
 
   release:
     needs: [android, ios, windows]
-    if: github.event_name != 'pull_request' && !cancelled() && needs.android.result == 'success'
+    if: github.event_name != 'pull_request' && !cancelled() && needs.android.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

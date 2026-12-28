@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'windows_updater.dart';
 
 /// Une version publiée sur GitHub (Releases).
 class AppRelease {
@@ -17,6 +20,9 @@ class AppRelease {
   final String? ipaUrl;
   final String? zipUrl;
 
+  /// Empreinte SHA-256 du zip, publiée par GitHub.
+  final String? zipSha256;
+
   const AppRelease({
     required this.build,
     required this.name,
@@ -24,6 +30,7 @@ class AppRelease {
     this.apkUrl,
     this.ipaUrl,
     this.zipUrl,
+    this.zipSha256,
   });
 }
 
@@ -52,13 +59,16 @@ class UpdateService {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final build = buildFromTag(data['tag_name']?.toString() ?? '');
     if (build == null) return null;
-    String? asset(String ext) {
+    Map<String, dynamic>? find(String ext) {
       for (final a in (data['assets'] as List? ?? const [])) {
         final name = (a['name'] ?? '').toString().toLowerCase();
-        if (name.endsWith(ext)) return a['browser_download_url']?.toString();
+        if (name.endsWith(ext)) return a as Map<String, dynamic>;
       }
       return null;
     }
+
+    String? asset(String ext) => find(ext)?['browser_download_url']?.toString();
+    final digest = find('.zip')?['digest']?.toString() ?? '';
 
     return AppRelease(
       build: build,
@@ -69,6 +79,7 @@ class UpdateService {
       apkUrl: asset('.apk'),
       ipaUrl: asset('.ipa'),
       zipUrl: asset('.zip'),
+      zipSha256: digest.startsWith('sha256:') ? digest.substring(7) : null,
     );
   }
 
@@ -96,6 +107,10 @@ class UpdateService {
     } catch (_) {
       release = null;
     }
+    // Release dont le zip n'est pas (encore) en ligne : rien à installer.
+    if (Platform.isWindows && release != null && release.zipUrl == null) {
+      release = null;
+    }
     if (!context.mounted) return;
     if (release == null || release.build <= current) {
       if (!silent) {
@@ -111,18 +126,27 @@ class UpdateService {
       }
       return;
     }
-    await _offer(context, release);
+    await _offer(context, release, silent: silent);
   }
 
-  static Future<void> _offer(BuildContext context, AppRelease release) async {
+  static Future<void> _offer(
+    BuildContext context,
+    AppRelease release, {
+    required bool silent,
+  }) async {
     final android = Platform.isAndroid;
     // Windows : aucune question, la mise à jour se fait toute seule
     // (téléchargement, remplacement, redémarrage).
-    if (Platform.isWindows && release.zipUrl != null) {
+    if (Platform.isWindows) {
+      // Au démarrage, une version qui n'a pas pris après deux essais n'est
+      // plus relancée d'office : sinon l'app redémarrerait sans fin.
+      final stuck =
+          silent && await WindowsUpdateAttempts.isStuck(release.build);
+      if (!context.mounted) return;
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _WindowsUpdateDialog(url: release.zipUrl!),
+        builder: (_) => _WindowsUpdateDialog(release: release, stuck: stuck),
       );
       return;
     }
@@ -136,10 +160,6 @@ class UpdateService {
               ? 'Une nouvelle version de Lemaire TV est disponible. '
                     'Elle se télécharge et s’installe en un instant, '
                     'tes profils et tes listes sont conservés.'
-              : Platform.isWindows
-              ? 'Une nouvelle version de Lemaire TV est disponible. '
-                    'Elle se télécharge et Lemaire TV redémarre tout seul, '
-                    'tes profils et tes listes sont conservés.'
               : 'Une nouvelle version de Lemaire TV est disponible. '
                     'Télécharge-la puis réinstalle-la avec AltStore '
                     'ou Sideloadly, comme la première fois.',
@@ -151,9 +171,7 @@ class UpdateService {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(
-              android || Platform.isWindows ? 'Mettre à jour' : 'Télécharger',
-            ),
+            child: Text(android ? 'Mettre à jour' : 'Télécharger'),
           ),
         ],
       ),
@@ -162,10 +180,7 @@ class UpdateService {
 
     if (!android || release.apkUrl == null) {
       await launchUrl(
-        Uri.parse(
-          (Platform.isWindows ? release.zipUrl : release.ipaUrl) ??
-              release.pageUrl,
-        ),
+        Uri.parse(release.ipaUrl ?? release.pageUrl),
         mode: LaunchMode.externalApplication,
       );
       return;
@@ -279,13 +294,34 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   }
 }
 
-/// Windows : télécharge le zip de la nouvelle version, puis un petit script
-/// PowerShell attend la fermeture de l'app, remplace les fichiers du dossier
-/// et relance Lemaire TV.
-class _WindowsUpdateDialog extends StatefulWidget {
-  final String url;
+/// Compte les installations lancées pour une même version sur Windows.
+class WindowsUpdateAttempts {
+  static const _build = 'maj_windows_version';
+  static const _count = 'maj_windows_essais';
+  static const max = 2;
 
-  const _WindowsUpdateDialog({required this.url});
+  static Future<bool> isStuck(int build) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_build) == build && (prefs.getInt(_count) ?? 0) >= max;
+  }
+
+  static Future<void> record(int build) async {
+    final prefs = await SharedPreferences.getInstance();
+    final same = prefs.getInt(_build) == build;
+    await prefs.setInt(_count, same ? (prefs.getInt(_count) ?? 0) + 1 : 1);
+    await prefs.setInt(_build, build);
+  }
+}
+
+/// Windows : télécharge le zip de la nouvelle version, remplace les fichiers
+/// de l'app puis la relance, le tout sans script externe.
+class _WindowsUpdateDialog extends StatefulWidget {
+  final AppRelease release;
+
+  /// Les essais précédents n'ont rien changé : proposer l'aide, sans relancer.
+  final bool stuck;
+
+  const _WindowsUpdateDialog({required this.release, this.stuck = false});
 
   @override
   State<_WindowsUpdateDialog> createState() => _WindowsUpdateDialogState();
@@ -296,109 +332,96 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
   String? _error;
   bool _installing = false;
 
-  final _log = StringBuffer();
-
-  void _note(String line) => _log.writeln('${DateTime.now()} $line');
-
   @override
   void initState() {
     super.initState();
-    _start();
+    if (widget.stuck) {
+      _error =
+          'La nouvelle version n’arrive pas à s’installer toute seule. '
+          'Tu peux continuer à utiliser Lemaire TV, réessayer, '
+          'ou la télécharger pour la réinstaller.';
+    } else {
+      _start();
+    }
   }
 
-  Future<void> _saveLog() async {
+  static File get _logFile =>
+      File('${Directory.systemTemp.path}\\LemaireTV-maj.log');
+
+  /// Écrit au fur et à mesure : le journal survit aux échecs et garde les
+  /// essais précédents.
+  static void _note(String line) {
     try {
-      await File(
-        '${Directory.systemTemp.path}\\LemaireTV-maj.log',
-      ).writeAsString(_log.toString());
+      if (_logFile.existsSync() && _logFile.lengthSync() > 200000) {
+        _logFile.deleteSync();
+      }
+      _logFile.writeAsStringSync(
+        '${DateTime.now()} $line\r\n',
+        mode: FileMode.append,
+        flush: true,
+      );
     } catch (_) {}
   }
 
-  /// Tout se fait dans l'app, sans script externe : téléchargement,
-  /// décompression, remplacement des fichiers puis relance.
-  /// Windows interdit d'écraser un .exe ou une .dll en cours d'utilisation,
-  /// mais autorise à les renommer : l'ancien fichier devient « .old »
-  /// (supprimé au lancement suivant) et le nouveau prend sa place.
   Future<void> _start() async {
     setState(() {
       _error = null;
       _progress = null;
       _installing = false;
     });
-    _log.clear();
     final client = http.Client();
     try {
+      final exe = Platform.resolvedExecutable;
+      final current = await UpdateService.installedBuild();
+      _note('--- Version $current vers ${widget.release.build}, $exe');
+
       final temp = Directory.systemTemp.path;
       final zip = File('$temp\\LemaireTV-maj.zip');
-      _note('Téléchargement ${widget.url}');
-      final res = await client.send(http.Request('GET', Uri.parse(widget.url)));
+      final res = await client
+          .send(http.Request('GET', Uri.parse(widget.release.zipUrl!)))
+          .timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) {
-        throw _UpdateError(
+        throw UpdateError(
           'Le téléchargement a échoué (code ${res.statusCode}).',
         );
       }
       final total = res.contentLength ?? 0;
       var received = 0;
       final sink = zip.openWrite();
-      await for (final chunk in res.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (total > 0 && mounted) {
-          setState(() => _progress = received / total);
+      try {
+        await for (final chunk in res.stream.timeout(
+          const Duration(seconds: 60),
+        )) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (total > 0 && mounted) {
+            setState(() => _progress = received / total);
+          }
         }
+      } finally {
+        await sink.close();
       }
-      await sink.close();
       _note('Zip reçu : $received octets');
+      await WindowsUpdater.checkDownload(
+        zip,
+        expectedSize: total,
+        sha256Hex: widget.release.zipSha256,
+      );
       if (mounted) setState(() => _installing = true);
 
-      // Décompression.
       final unpack = Directory('$temp\\LemaireTV-maj');
       if (unpack.existsSync()) unpack.deleteSync(recursive: true);
       unpack.createSync(recursive: true);
       await extractFileToDisk(zip.path, unpack.path);
-      var src = Directory('${unpack.path}\\LemaireTV');
-      if (!File('${src.path}\\LemaireTV.exe').existsSync()) src = unpack;
-      if (!File('${src.path}\\LemaireTV.exe').existsSync()) {
-        throw _UpdateError('Le fichier téléchargé est incomplet.');
-      }
-      _note('Décompressé dans ${src.path}');
 
-      // Remplacement des fichiers qui ont changé.
-      final exe = Platform.resolvedExecutable;
-      final dest = File(exe).parent.path;
-      var replaced = 0;
-      for (final entity in src.listSync(recursive: true)) {
-        if (entity is! File) continue;
-        final rel = entity.path.substring(src.path.length + 1);
-        final target = File('$dest\\$rel');
-        if (target.existsSync() && await _sameContent(entity, target)) {
-          continue;
-        }
-        target.parent.createSync(recursive: true);
-        if (target.existsSync()) {
-          final old = File('${target.path}.old');
-          try {
-            if (old.existsSync()) old.deleteSync();
-          } catch (_) {}
-          try {
-            target.renameSync(old.path);
-          } catch (e) {
-            _note('Renommage impossible $rel : $e');
-          }
-        }
-        try {
-          entity.copySync(target.path);
-          replaced++;
-        } catch (e) {
-          _note('Copie impossible $rel : $e');
-          throw _UpdateError(
-            'Impossible de remplacer les fichiers de Lemaire TV. '
-            'Déplace le dossier LemaireTV dans « Documents », '
-            'puis relance l’app depuis là.',
-          );
-        }
-      }
-      _note('$replaced fichiers remplacés dans $dest');
+      await WindowsUpdateAttempts.record(widget.release.build);
+      final dest = File(exe).parent;
+      final replaced = await WindowsUpdater.install(
+        source: WindowsUpdater.findSource(unpack),
+        dest: dest,
+        note: _note,
+      );
+      _note('$replaced fichiers remplacés');
       try {
         unpack.deleteSync(recursive: true);
         zip.deleteSync();
@@ -409,7 +432,7 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
         await Process.start(
           exe,
           const [],
-          workingDirectory: dest,
+          workingDirectory: dest.path,
           mode: ProcessStartMode.detached,
         );
       } catch (e) {
@@ -419,14 +442,12 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
         ], mode: ProcessStartMode.detached);
       }
       _note('Relancé');
-      await _saveLog();
       exit(0);
     } catch (e) {
       _note('Erreur : $e');
-      await _saveLog();
       if (mounted) {
         setState(
-          () => _error = e is _UpdateError
+          () => _error = e is UpdateError
               ? e.message
               : 'La mise à jour a échoué. Vérifie ta connexion et réessaie.\n'
                     '($e)',
@@ -435,16 +456,6 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
     } finally {
       client.close();
     }
-  }
-
-  static Future<bool> _sameContent(File a, File b) async {
-    if (a.lengthSync() != b.lengthSync()) return false;
-    final x = await a.readAsBytes();
-    final y = await b.readAsBytes();
-    for (var i = 0; i < x.length; i++) {
-      if (x[i] != y[i]) return false;
-    }
-    return true;
   }
 
   @override
@@ -487,6 +498,13 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Fermer'),
           ),
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse(widget.release.zipUrl!),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Text('Télécharger'),
+          ),
           FilledButton(onPressed: _start, child: const Text('Réessayer')),
         ],
       ],
@@ -494,27 +512,13 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
   }
 }
 
-class _UpdateError implements Exception {
-  final String message;
-
-  const _UpdateError(this.message);
-
-  @override
-  String toString() => message;
-}
-
-/// Au démarrage sur Windows : supprime les anciens fichiers « .old »
-/// laissés par la dernière mise à jour.
+/// Au démarrage sur Windows : supprime les anciens fichiers laissés par la
+/// dernière mise à jour, une fois l'ancienne fenêtre vraiment fermée.
 void cleanupWindowsUpdate() {
   if (!Platform.isWindows) return;
-  try {
-    final dir = File(Platform.resolvedExecutable).parent;
-    for (final f in dir.listSync(recursive: true)) {
-      if (f is File && f.path.endsWith('.old')) {
-        try {
-          f.deleteSync();
-        } catch (_) {}
-      }
-    }
-  } catch (_) {}
+  Future<void>.delayed(const Duration(seconds: 10), () {
+    try {
+      WindowsUpdater.cleanup(File(Platform.resolvedExecutable).parent);
+    } catch (_) {}
+  });
 }

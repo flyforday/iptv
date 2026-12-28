@@ -1,31 +1,76 @@
 name: Essai de mise à jour Windows
 
+# Sur un vrai Windows, avec un profil fictif : l'app de la branche se met à jour
+# vers la dernière Release, résiste à un fichier bloqué, et une réinstallation
+# à la main garde les profils. Ne publie rien.
+
 on:
-  push:
-    branches: [claude/project-thread-7ve0mv]
+  pull_request:
+    paths:
+      - lib/services/*update*
+      - windows/**
+      - tool/windows/**
+      - .github/workflows/essai-maj.yml
+  workflow_dispatch:
 
 concurrency:
-  group: essai-maj
+  group: essai-maj-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  FLUTTER_VERSION: '3.35.7'
+  PYTHONIOENCODING: utf-8
+
 jobs:
-  anciennes:
-    strategy:
-      fail-fast: false
-      matrix:
-        from: [v43, v45, v47, v49, v51]
+  windows:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        env:
-          PYTHONIOENCODING: utf-8
+
+      - name: Installer Flutter
+        shell: pwsh
         run: |
-          $click = '${{ matrix.from }}' -eq 'v43'
-          ./tool/windows/test_update.ps1 -From ${{ matrix.from }} -Expect 53 -ClickUpdate:$click
+          git clone --depth 1 -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter test
+
+      # Numéro 1 : toute Release publiée est plus récente.
+      - run: flutter build windows --release --build-number=1
+
+      - name: Emballer
+        shell: pwsh
+        run: ./tool/windows/emballer.ps1 -Zip essai.zip
+
+      - name: Fichier bloqué, la version en place reste intacte
+        shell: pwsh
+        run: ./tool/windows/test_update.ps1 -FromZip essai.zip -Expect 1 -Lock -Out resultat/bloque
+
+      - name: Mise à jour vers la dernière Release
+        if: '!cancelled()'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $n = (gh api repos/${{ github.repository }}/releases/latest --jq .tag_name).TrimStart('v')
+          ./tool/windows/test_update.ps1 -FromZip essai.zip -Expect $n -Out resultat/maj
+
+      - name: Réinstallation à la main depuis la v45
+        if: '!cancelled()'
+        shell: pwsh
+        run: |
+          ./tool/windows/test_reinstall.ps1 -From v45 -ToZip essai.zip -Out resultat/reinstallation
+          if ($LASTEXITCODE) { exit 1 }
+          . ./tool/windows/commun.ps1
+          Remove-Item (Split-Path $db) -Recurse -Force
+          $v53 = Get-Pack v53
+          ./tool/windows/test_reinstall.ps1 -From v45 -ToZip $v53 -Out resultat/reinstallation-53
+
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: '!cancelled()'
         with:
-          name: essai-${{ matrix.from }}
+          name: essai-maj
           path: resultat

@@ -4,62 +4,40 @@
 #   -From v47        : version de départ (zip de la Release)
 #   -FromZip x.zip   : ou un zip local (build à tester)
 #   -Expect 53       : numéro attendu à la fin
+#   -Lock            : bloque un fichier ; la version de départ doit rester intacte
 param(
   [string]$From,
   [string]$FromZip,
   [Parameter(Mandatory)][int]$Expect,
   [switch]$ClickUpdate,
+  [switch]$Lock,
   [int]$TimeoutSec = 240,
   [string]$Out = 'resultat'
 )
 $ErrorActionPreference = 'Stop'
-New-Item -ItemType Directory -Force $Out | Out-Null
-$Out = (Resolve-Path $Out).Path
+. "$PSScriptRoot\commun.ps1"
 
 $root = Join-Path $env:USERPROFILE 'Documents\Télé de papa'
 $app = Join-Path $root 'LemaireTV'
 $exe = Join-Path $app 'LemaireTV.exe'
-$data = Join-Path $env:APPDATA 'Lemaire\Lemaire TV'
-$db = Join-Path $data 'another-iptv-player.sqlite'
 $log = Join-Path $env:TEMP 'LemaireTV-maj.log'
 
-function Build-Of([string]$path) {
-  $v = (Get-Item $path).VersionInfo.ProductVersion
-  if ($v -match '\+(\d+)') { [int]$Matches[1] } else { 0 }
-}
-function Shot([string]$name) {
-  try {
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
-    $bmp.Save((Join-Path $Out "$name.png"))
-  } catch { Write-Host "Capture impossible : $_" }
-}
-function App-Procs { @(Get-Process LemaireTV -ErrorAction SilentlyContinue) }
-function Stop-App { App-Procs | Stop-Process -Force; Start-Sleep 2 }
-
-if (-not $FromZip) {
-  $FromZip = Join-Path $env:RUNNER_TEMP "$From.zip"
-  Invoke-WebRequest "https://github.com/flyforday/iptv/releases/download/$From/LemaireTV-Windows.zip" -OutFile $FromZip
-}
+if (-not $FromZip) { $FromZip = Get-Pack $From }
 Expand-Archive $FromZip $root -Force
 $start = Build-Of $exe
 Write-Host "Départ : version $start"
 
-# Profil fictif (aucun vrai code), écrit dans la base créée par l'app.
-$first = Start-Process $exe -PassThru
-for ($i = 0; $i -lt 60 -and -not (Test-Path $db); $i++) { Start-Sleep -Milliseconds 500 }
-Start-Sleep -Milliseconds 1500
-Stop-App
-python "$PSScriptRoot\profil_fictif.py" ajouter $db
-if ($LASTEXITCODE) { throw 'Profil fictif non créé' }
+New-FakeProfile $exe
 # L'amorçage a pu commencer une mise à jour : on repart de la version de départ.
 Remove-Item $app -Recurse -Force
 Expand-Archive $FromZip $root -Force
 Remove-Item $log -ErrorAction SilentlyContinue
 
+if ($Lock) {
+  $held = [IO.File]::Open((Join-Path $app 'connectivity_plus_plugin.dll'), 'Open', 'Read', 'Read')
+  $before = Get-ChildItem $app -Recurse -File | Get-FileHash
+  $TimeoutSec = 45
+}
 $p = Start-Process $exe -PassThru
 $firstPid = $p.Id
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -82,18 +60,33 @@ while ($clock.Elapsed.TotalSeconds -lt $TimeoutSec) {
 }
 Shot 'fin'
 $running = (App-Procs).Count
+if (-not $Lock) {
+  # Une prochaine version pourra changer n'importe quel fichier : tous doivent
+  # pouvoir être renommés pendant que l'app tourne.
+  $stuck = @(Get-ChildItem $app -Recurse -File | ForEach-Object {
+    try { Rename-Item $_.FullName "$($_.Name).essai"; Rename-Item "$($_.FullName).essai" $_.Name } catch { $_.TargetObject; Write-Host "Non renommable : $_" }
+  })
+}
 Stop-App
 $end = Build-Of $exe
-$profile = (python "$PSScriptRoot\profil_fictif.py" lire $db) -join ''
+$kept = Test-FakeProfile
 if (Test-Path $log) { Copy-Item $log $Out; Get-Content $log }
 $left = @(Get-ChildItem $app -Recurse -File | Where-Object Name -Match '\.(old|nouveau)$')
 
 $r = [ordered]@{
   depart = $start; attendu = $Expect; arrivee = $end
   fermee_s = $exited; relancee_s = $relaunched; encore_ouverte = $running
-  profil_garde = ($profile -eq 'garde'); restes = $left.Count
+  profil_garde = $kept; restes = $left.Count
 }
 $r | ConvertTo-Json | Tee-Object (Join-Path $Out 'resultat.json')
 $line = "| $start | $end | $Expect | $relaunched | $($r.profil_garde) |"
 "| Départ | Arrivée | Attendu | Relancée (s) | Profil gardé |`n|---|---|---|---|---|`n$line" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+if ($Lock) {
+  $held.Close()
+  $after = Get-ChildItem $app -Recurse -File | Get-FileHash
+  $diff = Compare-Object $before $after -Property Path, Hash
+  $diff | Format-Table | Out-String | Write-Host
+  if ($diff -or $end -ne $start -or -not $running -or -not $kept) { exit 1 }
+  exit 0
+}
 if ($end -ne $Expect -or -not $relaunched -or -not $running -or -not $r.profil_garde) { exit 1 }
