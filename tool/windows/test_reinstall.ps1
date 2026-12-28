@@ -10,10 +10,11 @@ New-FakeProfile (Join-Path $old 'LemaireTV\LemaireTV.exe')
 Remove-Item $old -Recurse -Force
 Expand-Archive $ToZip $new -Force
 $exe = Join-Path $new 'LemaireTV\LemaireTV.exe'
-$p = Start-Process $exe -PassThru
-Start-Sleep 15
+$null = Start-Process $exe -PassThru
+Start-Sleep 20
 Shot 'reinstallation'
-$alive = -not $p.HasExited
+# Une version plus ancienne que la Release a pu se mettre à jour et se relancer.
+$alive = (App-Procs).Count -gt 0
 Stop-App
 $kept = Test-FakeProfile
 Write-Host "De $From à $(Build-Of $exe) : ouverte=$alive, profil gardé=$kept"
