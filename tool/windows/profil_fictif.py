@@ -10,7 +10,7 @@ if action == "ajouter":
     now = 1767225600
     db.execute(
         "insert into playlists (id, name, type, url, username, password, created_at)"
-        " values ('essai', 'Profil fictif', 'xtream', 'http://exemple.invalid',"
+        " values ('essai', 'Profil fictif', 'PlaylistType.xtream', 'http://exemple.invalid',"
         " 'personne', 'fictif', ?)",
         (now,),
     )

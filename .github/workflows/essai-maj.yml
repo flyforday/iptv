@@ -4,6 +4,10 @@ on:
   push:
     branches: [claude/project-thread-7ve0mv]
 
+concurrency:
+  group: essai-maj
+  cancel-in-progress: true
+
 jobs:
   anciennes:
     strategy:
