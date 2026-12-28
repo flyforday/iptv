@@ -1,0 +1,72 @@
+name: Revue de la mise à jour Windows
+
+# Essais de relecture, sur une machine jetable. Ne publie rien.
+on:
+  push:
+    branches: [claude/project-thread-ijmlsn]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revue-maj
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          git clone --depth 1 -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter build windows --release --build-number=1
+      - shell: pwsh
+        run: ./tool/windows/emballer.ps1 -Zip pr1.zip
+      - run: flutter build windows --release --build-number=60
+      - shell: pwsh
+        run: ./tool/windows/emballer.ps1 -Zip pr60.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builds
+          path: pr*.zip
+
+  tests:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          git clone --depth 1 -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter test test/revue_updater_test.dart
+
+  essais:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        groupe: [normal, bloque, dix-secondes, deux-fenetres]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: builds
+      - name: Essais
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/flyforday/iptv/releases/download/v53/LemaireTV-Windows.zip -OutFile v53.zip
+          ./tool/revue/scenarios.ps1 -Pr1 pr1.zip -Pr60 pr60.zip -V53 v53.zip -Groupe ${{ matrix.groupe }}
