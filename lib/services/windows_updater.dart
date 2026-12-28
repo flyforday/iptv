@@ -24,6 +24,12 @@ class WindowsUpdater {
   static const _new = '.nouveau';
   static const _old = '.old';
 
+  /// Tenu par la fenêtre qui met à jour ; Windows le libère si elle se ferme.
+  static File lockFile = File(
+    p.join(Directory.systemTemp.path, 'LemaireTV-maj.lock'),
+  );
+  static bool _busy = false;
+
   /// Fichiers sans lesquels l'app ne démarre pas.
   static final _required = [
     exeName,
@@ -31,6 +37,46 @@ class WindowsUpdater {
     p.join('data', 'app.so'),
     p.join('data', 'icudtl.dat'),
   ];
+
+  /// Exécute [body] seul : ni une autre fenêtre de l'app ni le nettoyage ne
+  /// touchent aux fichiers pendant ce temps.
+  static Future<T> exclusive<T>(Future<T> Function() body) async {
+    final lock = _tryLock();
+    if (lock == null) {
+      throw const UpdateError(
+        'Une autre fenêtre de Lemaire TV fait déjà la mise à jour. '
+        'Ferme celle-ci et utilise l’autre.',
+      );
+    }
+    try {
+      return await body();
+    } finally {
+      _unlock(lock);
+    }
+  }
+
+  static RandomAccessFile? _tryLock() {
+    if (_busy) return null;
+    RandomAccessFile? file;
+    try {
+      file = lockFile.openSync(mode: FileMode.append);
+      file.lockSync(FileLock.exclusive, 0, 1);
+      _busy = true;
+      return file;
+    } catch (_) {
+      try {
+        file?.closeSync();
+      } catch (_) {}
+      return null;
+    }
+  }
+
+  static void _unlock(RandomAccessFile lock) {
+    _busy = false;
+    try {
+      lock.closeSync();
+    } catch (_) {}
+  }
 
   /// Le zip reçu est-il exactement celui qui a été publié ?
   static Future<void> checkDownload(
@@ -119,15 +165,23 @@ class WindowsUpdater {
       }
     } catch (e) {
       note('Remplacement impossible : $e');
+      var restored = true;
       for (final s in swapped.reversed) {
         try {
-          if (s.target.existsSync()) s.target.deleteSync();
-          s.backup?.renameSync(s.target.path);
+          await _restore(s.target, s.backup, retryDelay);
         } catch (e) {
+          restored = false;
           note('Retour arrière impossible ${s.target.path} : $e');
         }
       }
       _deleteStaged(dest, changed);
+      if (!restored) {
+        throw const UpdateError(
+          'Windows a interrompu la mise à jour en cours de route. '
+          'Ne ferme pas Lemaire TV : appuie sur « Réessayer ». '
+          'Si ça ne suffit pas, appuie sur « Télécharger » pour la réinstaller.',
+        );
+      }
       note('Ancienne version remise en place');
       throw const UpdateError(
         'Windows a bloqué le remplacement des fichiers. '
@@ -141,7 +195,19 @@ class WindowsUpdater {
   /// Supprime les anciens fichiers laissés par la dernière mise à jour.
   /// Seuls ceux de l'app sont visés : si elle a été extraite au milieu
   /// d'autres documents, ceux-ci ne sont pas touchés.
+  /// Sans effet pendant une mise à jour : les « .old » servent alors au retour
+  /// arrière.
   static void cleanup(Directory dest) {
+    final lock = _tryLock();
+    if (lock == null) return;
+    try {
+      _cleanup(dest);
+    } finally {
+      _unlock(lock);
+    }
+  }
+
+  static void _cleanup(Directory dest) {
     final data = Directory(p.join(dest.path, 'data'));
     final files = [
       ...dest.listSync().whereType<File>().where(
@@ -166,12 +232,10 @@ class WindowsUpdater {
     final m = RegExp(r'^(.+?)(\.old\d*|\.nouveau)$').firstMatch(path);
     if (m == null) return false;
     final original = m.group(1)!;
-    if (!binariesOnly) return true;
-    return const [
-          '.exe',
-          '.dll',
-        ].contains(p.extension(original).toLowerCase()) &&
-        File(original).existsSync();
+    // Sans l'original, la sauvegarde est le seul exemplaire : on la garde.
+    if (!File(original).existsSync()) return false;
+    return !binariesOnly ||
+        const ['.exe', '.dll'].contains(p.extension(original).toLowerCase());
   }
 
   /// Nom de sauvegarde libre : un « .old » encore verrouillé par une autre
@@ -195,6 +259,25 @@ class WindowsUpdater {
         return;
       } catch (_) {
         if (attempt == 5) rethrow;
+        await Future<void>.delayed(delay);
+      }
+    }
+  }
+
+  /// Remet l'ancien fichier. Plus patient que l'échange (10 s) : renoncer ici
+  /// laisserait l'app à moitié à jour.
+  static Future<void> _restore(
+    File target,
+    File? backup,
+    Duration delay,
+  ) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        if (target.existsSync()) target.deleteSync();
+        backup?.renameSync(target.path);
+        return;
+      } catch (_) {
+        if (attempt == 25) rethrow;
         await Future<void>.delayed(delay);
       }
     }

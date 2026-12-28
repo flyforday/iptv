@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:another_iptv_player/services/update_service.dart';
@@ -32,6 +33,7 @@ void main() {
     source = Directory(p.join(tmp.path, 'zip', 'LemaireTV'))
       ..createSync(recursive: true);
     dest = Directory(p.join(tmp.path, 'Télé de papa'))..createSync();
+    WindowsUpdater.lockFile = File(p.join(tmp.path, 'verrou'));
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
@@ -69,6 +71,69 @@ void main() {
     expect(read('data/app.so'), 'code 53');
     expect(names().where((n) => n.contains(RegExp('nouveau\$|old'))), isEmpty);
     expect(log.last, 'Ancienne version remise en place');
+  });
+
+  test('le nettoyage attend la fin d’une installation bloquée', () async {
+    write(dest, app('53'));
+    write(source, {...app('55'), 'zz.dll': 'x'});
+    write(dest, {'zz.dll/bloque': ''});
+    final before = {for (final n in names()) n: read(n)};
+    Timer(
+      const Duration(milliseconds: 100),
+      () => WindowsUpdater.cleanup(dest),
+    );
+    await expectLater(
+      WindowsUpdater.exclusive(
+        () => WindowsUpdater.install(
+          source: source,
+          dest: dest,
+          note: (_) {},
+          retryDelay: const Duration(milliseconds: 60),
+        ),
+      ),
+      throwsA(isA<UpdateError>()),
+    );
+    expect({for (final n in names()) n: read(n)}, before);
+  });
+
+  test('le retour arrière attend un fichier tenu par un antivirus', () async {
+    write(dest, app('53'));
+    write(source, {...app('55'), 'zz.dll': 'x'});
+    write(dest, {'zz.dll/bloque': ''});
+    final before = {for (final n in names()) n: read(n)};
+    RandomAccessFile? held;
+    await expectLater(
+      WindowsUpdater.install(
+        source: source,
+        dest: dest,
+        retryDelay: const Duration(milliseconds: 40),
+        note: (_) {
+          if (held != null) return;
+          final f = held = File(p.join(dest.path, 'data', 'app.so')).openSync();
+          Timer(const Duration(milliseconds: 300), f.closeSync);
+        },
+      ),
+      throwsA(isA<UpdateError>()),
+    );
+    expect({for (final n in names()) n: read(n)}, before);
+  });
+
+  test('une seule mise à jour à la fois', () async {
+    final first = Completer<void>();
+    final running = WindowsUpdater.exclusive(() => first.future);
+    await expectLater(
+      WindowsUpdater.exclusive(() async {}),
+      throwsA(isA<UpdateError>()),
+    );
+    first.complete();
+    await running;
+    await WindowsUpdater.exclusive(() async {});
+  });
+
+  test('le nettoyage garde une sauvegarde devenue le seul exemplaire', () {
+    write(dest, {'data/app.so.old': 'code 53'});
+    WindowsUpdater.cleanup(dest);
+    expect(read('data/app.so.old'), 'code 53');
   });
 
   test('le nettoyage épargne les fichiers de l’utilisateur', () {

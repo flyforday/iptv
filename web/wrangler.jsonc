@@ -6,5 +6,8 @@
   // Depuis les centres Cloudflare de France, le fournisseur met ~20 s à
   // répondre ; depuis les États-Unis, moins d'une demi-seconde.
   "placement": { "region": "aws:us-east-1" },
+  // Exigé par « wrangler preview », que Cloudflare lance pour chaque branche
+  // autre que main : sans ce bloc, l'aperçu des pull requests échoue.
+  "previews": { "placement": { "region": "aws:us-east-1" } },
   "assets": { "directory": ".", "binding": "ASSETS" }
 }
