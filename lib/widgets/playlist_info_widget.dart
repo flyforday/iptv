@@ -16,7 +16,8 @@ class PlaylistInfoWidget extends StatefulWidget {
 }
 
 class _PlaylistInfoWidgetState extends State<PlaylistInfoWidget> {
-  bool _passwordVisible = false;
+  /// Masqués par défaut : une photo de cette page ne doit pas livrer les codes.
+  bool _codesVisible = false;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +39,7 @@ class _PlaylistInfoWidgetState extends State<PlaylistInfoWidget> {
                 icon: Icons.link,
                 label: context.loc.server_url,
                 value: widget.playlist.url ?? context.loc.not_found_in_category,
+                hidden: !_codesVisible,
                 copyOnTap: true,
               ),
               if (isXtreamCode) ...[
@@ -45,7 +47,10 @@ class _PlaylistInfoWidgetState extends State<PlaylistInfoWidget> {
                 InfoTileWidget(
                   icon: Icons.person,
                   label: context.loc.username,
-                  value: widget.playlist.username ?? context.loc.not_found_in_category,
+                  value:
+                      widget.playlist.username ??
+                      context.loc.not_found_in_category,
+                  hidden: !_codesVisible,
                   copyOnTap: true,
                 ),
               ],
@@ -53,25 +58,15 @@ class _PlaylistInfoWidgetState extends State<PlaylistInfoWidget> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.lock_outline, color: Colors.grey[700]),
-                  title: Text(context.loc.password, style: const TextStyle(fontSize: 13)),
+                  title: Text(
+                    context.loc.password,
+                    style: const TextStyle(fontSize: 13),
+                  ),
                   subtitle: Text(
-                    _passwordVisible
-                        ? widget.playlist.password!
-                        : '•' * (widget.playlist.password!.length),
+                    _codesVisible ? widget.playlist.password! : '••••••••',
                     style: TextStyle(color: Colors.grey[600]),
                   ),
                   dense: true,
-                  trailing: IconButton(
-                    icon: Icon(
-                      _passwordVisible ? Icons.visibility_off : Icons.visibility,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _passwordVisible = !_passwordVisible;
-                      });
-                    },
-                  ),
                   onTap: () async {
                     await Clipboard.setData(
                       ClipboardData(text: widget.playlist.password!),
@@ -87,6 +82,18 @@ class _PlaylistInfoWidgetState extends State<PlaylistInfoWidget> {
                   },
                 ),
               ],
+              const Divider(height: 1),
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  _codesVisible ? Icons.visibility_off : Icons.visibility,
+                  color: Colors.grey[700],
+                ),
+                title: Text(
+                  _codesVisible ? 'Masquer mes codes' : 'Afficher mes codes',
+                ),
+                onTap: () => setState(() => _codesVisible = !_codesVisible),
+              ),
             ],
           ),
         ),
