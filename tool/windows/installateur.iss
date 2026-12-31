@@ -55,6 +55,18 @@ Type: files; Name: "{app}\*.nouveau"
 Type: dirifempty; Name: "{app}"
 
 [Code]
+const
+  CN_COMMAND = $BC00 + $0111;
+
+{ Sans autre page avant elle, « Prêt à installer » s'affiche malgré
+  DisableReadyPage : le clic sur « Installer » est fait à la place de
+  l'utilisateur. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpReady then
+    PostMessage(WizardForm.NextButton.Handle, CN_COMMAND, 0, 0);
+end;
+
 procedure FermerApp;
 var
   Code: Integer;
