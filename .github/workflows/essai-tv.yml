@@ -53,8 +53,16 @@ jobs:
             echo "keyPassword=$ANDROID_SIGNING_SEED"
           } > android/key.properties
 
+      # Même code : l'APK de l'essai précédent est repris.
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: build/app/outputs/flutter-apk/app-release.apk
+          key: essai-tv-${{ hashFiles('lib/**', 'android/app/src/**', 'android/app/build.gradle.kts', 'pubspec.lock') }}
+
       # Numéro 1 : la dernière Release est toujours plus récente.
-      - run: flutter build apk --release --target-platform android-x64 --build-number=1
+      - if: steps.apk.outputs.cache-hit != 'true'
+        run: flutter build apk --release --target-platform android-x64 --build-number=1
 
       - name: Faux fournisseur
         run: |
@@ -68,6 +76,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
+      # Sans Vulkan : la version logicielle fait tomber l'émulateur.
       - name: Parcours à la télécommande
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -77,7 +86,7 @@ jobs:
           profile: tv_1080p
           ram-size: 3072M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -feature -Vulkan -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk
 
       - name: Requêtes reçues par le faux fournisseur

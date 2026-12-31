@@ -6,7 +6,7 @@ adb() { timeout 90 "$(type -P adb)" "$@"; }
 mkdir -p captures
 k() { for x in "$@"; do adb shell input keyevent "$x"; sleep 0.7; done; }
 UP=19 DOWN=20 LEFT=21 RIGHT=22 OK=23 BACK=4 ENTER=66
-shot() { sleep "${2:-1.5}"; adb exec-out screencap -p > /tmp/s.png; convert /tmp/s.png -resize 1280x720 -quality 72 "captures/$1.jpg"; echo "@@DEBUT $1.jpg $(date +%T)"; base64 -w 3000 "captures/$1.jpg"; echo "@@FIN"; }
+shot() { sleep "${2:-1.5}"; adb exec-out screencap -p > /tmp/s.png; [ -s /tmp/s.png ] || { echo "Émulateur arrêté avant $1"; exit 1; }; convert /tmp/s.png -resize 1280x720 -quality 72 "captures/$1.jpg"; echo "@@DEBUT $1.jpg $(date +%T)"; base64 -w 3000 "captures/$1.jpg"; echo "@@FIN"; }
 type_() { k $OK; sleep 1.5; adb shell input text "$1"; sleep 1; }
 start() { adb shell monkey -p $APP -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1; }
 
