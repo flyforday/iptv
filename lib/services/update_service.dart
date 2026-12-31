@@ -21,6 +21,9 @@ class AppRelease {
   final String? ipaUrl;
   final String? zipUrl;
 
+  /// Installateur Windows en un double-clic, pour réinstaller à la main.
+  final String? setupUrl;
+
   /// Empreinte SHA-256 du zip, publiée par GitHub.
   final String? zipSha256;
 
@@ -31,6 +34,7 @@ class AppRelease {
     this.apkUrl,
     this.ipaUrl,
     this.zipUrl,
+    this.setupUrl,
     this.zipSha256,
   });
 }
@@ -80,6 +84,7 @@ class UpdateService {
       apkUrl: asset('.apk'),
       ipaUrl: asset('.ipa'),
       zipUrl: asset('.zip'),
+      setupUrl: asset('.exe'),
       zipSha256: digest.startsWith('sha256:') ? digest.substring(7) : null,
     );
   }
@@ -515,7 +520,7 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
           ),
           TextButton(
             onPressed: () => launchUrl(
-              Uri.parse(widget.release.zipUrl!),
+              Uri.parse(widget.release.setupUrl ?? widget.release.zipUrl!),
               mode: LaunchMode.externalApplication,
             ),
             child: const Text('Télécharger'),

@@ -20,10 +20,14 @@ Les fichiers sont dans l'onglet **Releases** du dépôt (fabriqués automatiquem
   identifiant Apple gratuit. Avec un compte gratuit, Apple limite l'app à
   7 jours : il suffit de la réinstaller (ou d'utiliser AltStore, qui la
   renouvelle tout seul).
-- **PC Windows** : télécharger `LemaireTV-Windows.zip`, le dézipper (clic
-  droit > Extraire tout) puis lancer `LemaireTV.exe` dans le dossier. L'app
-  n'est pas signée : si Windows affiche « Windows a protégé votre ordinateur »,
-  cliquer sur **Informations complémentaires** puis **Exécuter quand même**.
+- **PC Windows** : télécharger
+  [`LemaireTV-Installer.exe`](https://github.com/flyforday/iptv/releases/latest/download/LemaireTV-Installer.exe)
+  et double-cliquer dessus : l'app s'installe sans question, pose une icône sur
+  le bureau et s'ouvre. Relancer ce fichier répare une installation abîmée ; les
+  profils sont gardés. L'app n'est pas signée : si Windows affiche « Windows a
+  protégé votre ordinateur », cliquer sur **Informations complémentaires** puis
+  **Exécuter quand même**. `LemaireTV-Windows.zip` sert aux mises à jour et
+  reste utilisable sans installation (l'extraire puis lancer `LemaireTV.exe`).
   Ensuite, l'app se met à jour toute seule au démarrage quand une nouvelle
   version existe (téléchargement, remplacement, redémarrage).
 
