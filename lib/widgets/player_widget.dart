@@ -9,7 +9,8 @@ import 'package:another_iptv_player/utils/get_playlist_type.dart';
 import 'package:another_iptv_player/utils/subtitle_configuration.dart';
 import 'package:another_iptv_player/widgets/video_widget.dart';
 import 'package:audio_service/audio_service.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:another_iptv_player/services/network_watch.dart';
+import 'package:another_iptv_player/ui/widgets/escape_to_leave.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' hide PlayerState;
@@ -47,8 +48,8 @@ class _PlayerWidgetState extends State<PlayerWidget>
   late StreamSubscription videoTrackSubscription;
   late StreamSubscription audioTrackSubscription;
   late StreamSubscription subtitleTrackSubscription;
-  late StreamSubscription contentItemIndexChangedSubscription;
-  late StreamSubscription _connectivitySubscription;
+  StreamSubscription? contentItemIndexChangedSubscription;
+  StreamSubscription? _connectivitySubscription;
 
   late Player _player;
   VideoController? _videoController;
@@ -62,7 +63,6 @@ class _PlayerWidgetState extends State<PlayerWidget>
   bool hasError = false;
   String errorMessage = '';
   bool _wasDisconnected = false;
-  bool _isFirstCheck = true;
   int _currentItemIndex = 0;
   bool _showChannelList = false;
   Timer? _watchHistoryTimer;
@@ -127,8 +127,8 @@ class _PlayerWidgetState extends State<PlayerWidget>
     videoTrackSubscription.cancel();
     audioTrackSubscription.cancel();
     subtitleTrackSubscription.cancel();
-    contentItemIndexChangedSubscription.cancel();
-    _connectivitySubscription.cancel();
+    contentItemIndexChangedSubscription?.cancel();
+    _connectivitySubscription?.cancel();
     _errorHandler.reset();
     super.dispose();
   }
@@ -278,27 +278,10 @@ class _PlayerWidgetState extends State<PlayerWidget>
       );
     }
 
-    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
-      List<ConnectivityResult> results,
-    ) async {
-      bool hasConnection = results.any(
-        (connectivity) =>
-            connectivity == ConnectivityResult.mobile ||
-            connectivity == ConnectivityResult.wifi ||
-            connectivity == ConnectivityResult.ethernet,
-      );
-
-      if (_isFirstCheck) {
-        final currentConnectivity = await Connectivity().checkConnectivity();
-        hasConnection = currentConnectivity.any(
-          (connectivity) =>
-              connectivity == ConnectivityResult.mobile ||
-              connectivity == ConnectivityResult.wifi ||
-              connectivity == ConnectivityResult.ethernet,
-        );
-        _isFirstCheck = false;
-      }
-
+    // La page a pu être quittée pendant le chargement.
+    if (!mounted) return;
+    _connectivitySubscription = networkChanges().listen((hasConnection) async {
+      if (!mounted) return;
       if (hasConnection) {
         if (_wasDisconnected &&
             contentItem.contentType == ContentType.liveStream &&
@@ -307,7 +290,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
             ScaffoldMessenger.of(context).clearSnackBars();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("Online", style: TextStyle(color: Colors.white)),
+                content: Text('Connexion revenue', style: TextStyle(color: Colors.white)),
                 backgroundColor: Colors.green,
               ),
             );
@@ -324,7 +307,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              "No Connection",
+              'Pas de connexion internet',
               style: TextStyle(color: Colors.white),
             ),
             backgroundColor: Colors.red,
@@ -907,9 +890,11 @@ class _PlayerWidgetState extends State<PlayerWidget>
       }
     }
 
-    return Container(
-      color: Colors.black,
-      child: isFullScreen ? playerWidget : Column(children: [playerWidget]),
+    return EscapeToLeave(
+      child: Container(
+        color: Colors.black,
+        child: isFullScreen ? playerWidget : Column(children: [playerWidget]),
+      ),
     );
   }
 

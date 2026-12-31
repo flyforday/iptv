@@ -7,6 +7,7 @@ import '../../models/playlist_model.dart';
 import '../../repositories/iptv_repository.dart';
 import '../../screens/m3u/new_m3u_playlist_screen.dart';
 import '../../screens/xtream-codes/xtream_code_data_loader_screen.dart';
+import '../../utils/connection_problem.dart';
 
 /// Codes Xtream trouvés dans un lien M3U de fournisseur
 /// (…/get.php?username=…&password=…).
@@ -109,8 +110,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         setState(() {
           _busy = false;
           _error =
-              'Connexion impossible. Vérifie l’adresse du serveur, '
-              'l’identifiant et le mot de passe.';
+              repository.connectionProblem ?? ConnectionProblem.unreachable;
         });
         return;
       }
@@ -144,7 +144,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Connexion impossible : $e';
+        _error = ConnectionProblem.unreachable;
       });
     }
   }
@@ -302,7 +302,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Tes codes restent sur ce téléphone et ne sont '
+                          'Tes codes restent sur cet appareil et ne sont '
                           'envoyés qu’à ton fournisseur.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: muted,

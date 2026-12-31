@@ -66,6 +66,11 @@ class IptvController extends ChangeNotifier {
       _userInfo = await _repository.getPlayerInfo(forceRefresh: refreshAll);
 
       if (_userInfo == null) {
+        final problem = _repository.connectionProblem;
+        if (problem != null) {
+          _setError(problem);
+          return false;
+        }
         throw Exception('preparing_user_info_exception_1');
       }
 

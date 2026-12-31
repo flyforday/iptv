@@ -1,3 +1,4 @@
+import '../widgets/escape_to_leave.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -174,20 +175,23 @@ class _ReplayScreenState extends State<ReplayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: _state == _ReplayState.playing
-            ? _video(context)
-            : ReplayEndView(
-                failed: _state == _ReplayState.failed,
-                programTitle: _program.title,
-                nextTitle: _next?.title,
-                onBack: () => _leave(toLive: false),
-                onLive: () => _leave(toLive: true),
-                onRestart: () => _play(_index),
-                onNext: () => _play(_index + 1),
-              ),
+    return EscapeToLeave(
+      onLeave: () => _leave(toLive: false),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: _state == _ReplayState.playing
+              ? _video(context)
+              : ReplayEndView(
+                  failed: _state == _ReplayState.failed,
+                  programTitle: _program.title,
+                  nextTitle: _next?.title,
+                  onBack: () => _leave(toLive: false),
+                  onLive: () => _leave(toLive: true),
+                  onRestart: () => _play(_index),
+                  onNext: () => _play(_index + 1),
+                ),
+        ),
       ),
     );
   }

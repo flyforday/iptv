@@ -13,6 +13,7 @@ import 'package:another_iptv_player/utils/type_convertions.dart';
 import '../models/category_type.dart';
 import '../models/epg_program.dart';
 import '../services/service_locator.dart';
+import '../utils/connection_problem.dart';
 import 'package:another_iptv_player/services/event_bus.dart';
 
 class IptvRepository {
@@ -43,6 +44,9 @@ class IptvRepository {
     return await http.get(uri, headers: {'Content-Type': 'application/json'});
   }
 
+  /// Pourquoi le dernier [getPlayerInfo] a renvoyé null, à montrer tel quel.
+  String? connectionProblem;
+
   Future<ApiResponse?> getPlayerInfo({bool forceRefresh = false}) async {
     try {
       if (!forceRefresh) {
@@ -58,23 +62,36 @@ class IptvRepository {
         }
       }
 
-      final response = await _makeRequest('player_api.php', cacheBuster: false);
+      final response = await _makeRequest(
+        'player_api.php',
+        cacheBuster: false,
+      ).timeout(const Duration(seconds: 30));
 
-      if (response.statusCode == 200) {
-        final jsonData = json.decode(response.body);
-        var apiResponse = ApiResponse.fromJson(jsonData, _playlistId);
-
-        await _database.insertOrUpdateUserInfo(apiResponse.userInfo);
-        await _database.insertOrUpdateServerInfo(apiResponse.serverInfo);
-
-        return apiResponse;
-      } else {
-        throw Exception(
-          'HTTP ${response.statusCode}: ${response.reasonPhrase}',
-        );
+      if (response.statusCode != 200) {
+        connectionProblem = ConnectionProblem.fromStatus(response.statusCode);
+        return null;
       }
+      final Object? jsonData;
+      try {
+        jsonData = json.decode(response.body);
+      } on FormatException {
+        connectionProblem = ConnectionProblem.notIptv;
+        return null;
+      }
+      connectionProblem = ConnectionProblem.fromBody(jsonData);
+      if (connectionProblem != null) return null;
+
+      final apiResponse = ApiResponse.fromJson(
+        jsonData as Map<String, dynamic>,
+        _playlistId,
+      );
+      await _database.insertOrUpdateUserInfo(apiResponse.userInfo);
+      await _database.insertOrUpdateServerInfo(apiResponse.serverInfo);
+      return apiResponse;
     } catch (e) {
-      print('Player Info Error: $e');
+      // Pas de message d'erreur brut : il contiendrait l'adresse et les codes.
+      print('Player Info Error: ${e.runtimeType}');
+      connectionProblem = ConnectionProblem.unreachable;
       return null;
     }
   }

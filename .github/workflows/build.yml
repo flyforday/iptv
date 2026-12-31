@@ -124,12 +124,16 @@ jobs:
 
       - name: Emballer en .zip
         shell: pwsh
-        run: ./tool/windows/emballer.ps1
+        run: |
+          ./tool/windows/emballer.ps1
+          ./tool/windows/installateur.ps1
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: LemaireTV-Windows.zip
+          path: |
+            LemaireTV-Windows.zip
+            LemaireTV-Installer.exe
 
   release:
     needs: [android, ios, windows]
@@ -151,4 +155,5 @@ jobs:
             LemaireTV.apk
             LemaireTV.ipa
             LemaireTV-Windows.zip
+            LemaireTV-Installer.exe
           fail_on_unmatched_files: false

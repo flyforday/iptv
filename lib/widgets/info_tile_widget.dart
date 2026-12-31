@@ -9,6 +9,9 @@ class InfoTileWidget extends StatelessWidget {
   final Color? valueColor;
   final bool copyOnTap;
 
+  /// Affiche des points à la place de la valeur ; la copie reste possible.
+  final bool hidden;
+
   const InfoTileWidget({
     super.key,
     required this.icon,
@@ -16,6 +19,7 @@ class InfoTileWidget extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.copyOnTap = false,
+    this.hidden = false,
   });
 
   @override
@@ -24,7 +28,7 @@ class InfoTileWidget extends StatelessWidget {
       leading: Icon(icon, color: Colors.grey[700]),
       title: Text(label, style: const TextStyle(fontSize: 13)),
       subtitle: Text(
-        value,
+        hidden ? '••••••••' : value,
         style: TextStyle(color: valueColor),
       ),
       dense: true,
