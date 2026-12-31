@@ -7,6 +7,7 @@ import '../../models/playlist_model.dart';
 import '../../repositories/iptv_repository.dart';
 import '../../screens/m3u/new_m3u_playlist_screen.dart';
 import '../../screens/xtream-codes/xtream_code_data_loader_screen.dart';
+import '../../tv/tv_focus.dart';
 
 /// Codes Xtream trouvés dans un lien M3U de fournisseur
 /// (…/get.php?username=…&password=…).
@@ -172,39 +173,47 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                   ),
                   const SizedBox(height: 24),
                   _label(context, 'Prénom'),
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: 'Ex. Léo, Maman…',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
+                  TvField(
+                    builder: (context, node, readOnly) => TextFormField(
+                      focusNode: node,
+                      readOnly: readOnly,
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex. Léo, Maman…',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Donne un nom à ce profil'
+                          : null,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Donne un nom à ce profil'
-                        : null,
                   ),
                   const SizedBox(height: 18),
                   _label(context, 'Adresse du serveur'),
-                  TextFormField(
-                    controller: _server,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    onChanged: _onServerChanged,
-                    decoration: const InputDecoration(
-                      hintText: 'http://monserveur.net',
-                      prefixIcon: Icon(Icons.dns_outlined),
+                  TvField(
+                    builder: (context, node, readOnly) => TextFormField(
+                      focusNode: node,
+                      readOnly: readOnly,
+                      controller: _server,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      onChanged: _onServerChanged,
+                      decoration: const InputDecoration(
+                        hintText: 'http://monserveur.net',
+                        prefixIcon: Icon(Icons.dns_outlined),
+                      ),
+                      validator: (v) {
+                        final s = XtreamCodes.normalizeServer(v ?? '');
+                        final uri = Uri.tryParse(s);
+                        if (s.isEmpty) return 'Indique l’adresse du serveur';
+                        if (uri == null || uri.host.isEmpty) {
+                          return 'Adresse invalide';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (v) {
-                      final s = XtreamCodes.normalizeServer(v ?? '');
-                      final uri = Uri.tryParse(s);
-                      if (s.isEmpty) return 'Indique l’adresse du serveur';
-                      if (uri == null || uri.host.isEmpty) {
-                        return 'Adresse invalide';
-                      }
-                      return null;
-                    },
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 6, left: 4),
@@ -216,39 +225,48 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                   ),
                   const SizedBox(height: 18),
                   _label(context, 'Identifiant'),
-                  TextFormField(
-                    controller: _user,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.badge_outlined),
+                  TvField(
+                    builder: (context, node, readOnly) => TextFormField(
+                      focusNode: node,
+                      readOnly: readOnly,
+                      controller: _user,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Indique ton identifiant'
+                          : null,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Indique ton identifiant'
-                        : null,
                   ),
                   const SizedBox(height: 18),
                   _label(context, 'Mot de passe'),
-                  TextFormField(
-                    controller: _pass,
-                    obscureText: _hidePass,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _hidePass
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                  TvField(
+                    builder: (context, node, readOnly) => TextFormField(
+                      focusNode: node,
+                      readOnly: readOnly,
+                      controller: _pass,
+                      obscureText: _hidePass,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _hidePass
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: () =>
+                              setState(() => _hidePass = !_hidePass),
                         ),
-                        onPressed: () => setState(() => _hidePass = !_hidePass),
                       ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Indique ton mot de passe'
+                          : null,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Indique ton mot de passe'
-                        : null,
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 18),

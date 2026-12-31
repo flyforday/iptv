@@ -8,6 +8,8 @@ import '../../utils/title_cleaner.dart';
 import '../widgets/app_image.dart';
 import 'channel_guide_screen.dart';
 import 'channel_guide_view.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 
 class GuideCategory {
   final String name;
@@ -137,11 +139,15 @@ class _GuideChannelsViewState extends State<GuideChannelsView> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: TextField(
-            onChanged: (v) => setState(() => _query = v.trim()),
-            decoration: const InputDecoration(
-              hintText: 'Chercher une chaîne',
-              prefixIcon: Icon(Icons.search_rounded),
+          child: TvField(
+            builder: (context, node, readOnly) => TextField(
+              focusNode: node,
+              readOnly: readOnly,
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: const InputDecoration(
+                hintText: 'Chercher une chaîne',
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
             ),
           ),
         ),
@@ -187,7 +193,12 @@ class _GuideChannelsViewState extends State<GuideChannelsView> {
                   itemCount: rows.length,
                   itemBuilder: (context, i) => switch (rows[i]) {
                     final GuideCategory c => _categoryRow(theme, c),
-                    final LiveStream l => _channelRow(theme, l),
+                    final LiveStream l => _channelRow(
+                      theme,
+                      l,
+                      // Télé : on arrive directement sur la première chaîne.
+                      autofocus: isTv && i == 1,
+                    ),
                     _ => const SizedBox.shrink(),
                   },
                 ),
@@ -218,8 +229,9 @@ class _GuideChannelsViewState extends State<GuideChannelsView> {
     );
   }
 
-  Widget _channelRow(ThemeData theme, LiveStream l) {
+  Widget _channelRow(ThemeData theme, LiveStream l, {bool autofocus = false}) {
     return ListTile(
+      autofocus: autofocus,
       minTileHeight: 64,
       leading: Container(
         width: 64,
@@ -251,7 +263,8 @@ class _GuideChannelsViewState extends State<GuideChannelsView> {
             : 'Pas de replay',
         style: TextStyle(
           color: l.hasReplay
-              ? AppColors.pink
+              // Télé : reste lisible sur la ligne sélectionnée, rose.
+              ? (isTv ? AppColors.pinkLight : AppColors.pink)
               : theme.colorScheme.onSurfaceVariant,
         ),
       ),

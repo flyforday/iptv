@@ -8,6 +8,7 @@ import 'package:another_iptv_player/ui/widgets/poster_card.dart';
 import 'package:another_iptv_player/utils/helpers.dart';
 
 import '../content_card.dart';
+import '../../tv/tv_mode.dart';
 
 class ContentGrid extends StatelessWidget {
   final List<ContentItem> items;
@@ -30,8 +31,8 @@ class ContentGrid extends StatelessWidget {
     final shape = isChannels ? PosterShape.channel : PosterShape.poster;
     return LayoutBuilder(
       builder: (context, box) {
-        const padding = 16.0;
-        const spacing = 10.0;
+        final padding = isTv ? 28.0 : 16.0;
+        final spacing = isTv ? 16.0 : 10.0;
         final count = ResponsiveHelper.getCrossAxisCount(context);
         // Place pour la barre de défilement, toujours visible sur ordinateur.
         final right = isDesktop ? padding + 14 : padding;
@@ -44,7 +45,7 @@ class ContentGrid extends StatelessWidget {
             crossAxisCount: count,
             childAspectRatio: cellWidth / cellHeight,
             crossAxisSpacing: spacing,
-            mainAxisSpacing: 12,
+            mainAxisSpacing: isTv ? 18 : 12,
           ),
           itemCount: items.length,
           itemBuilder: (context, index) => ContentCard(

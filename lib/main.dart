@@ -12,9 +12,12 @@ import 'l10n/app_localizations.dart';
 import 'l10n/supported_languages.dart';
 import 'utils/app_themes.dart';
 import 'ui/app_routes.dart';
+import 'tv/tv_focus.dart';
+import 'tv/tv_mode.dart';
 
 Future<void> main() async {
   await setupServiceLocator();
+  await detectTv();
   cleanupWindowsUpdate();
   runApp(
     MultiProvider(
@@ -51,6 +54,7 @@ class MyApp extends StatelessWidget {
       theme: AppThemes.lightTheme,
       darkTheme: AppThemes.darkTheme,
       themeMode: themeProvider.themeMode,
+      builder: (context, child) => isTv ? TvFrame(child: child!) : child!,
       home: AppInitializerScreen(),
       navigatorObservers: [appRouteObserver],
       debugShowCheckedModeBanner: false,

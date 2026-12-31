@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../utils/app_themes.dart';
+import '../../tv/tv_mode.dart';
+import '../../tv/tv_shell.dart';
 
 class ShellTab {
   final String label;
@@ -77,6 +79,19 @@ class _MainShellState extends State<MainShell> {
       ],
     );
 
+    if (isTv) {
+      return TvShell(
+        tabs: widget.tabs,
+        index: _index,
+        onIndex: (i) => setState(() => _index = i),
+        onSearch: widget.onSearch,
+        onProfile: widget.onProfile,
+        profileInitial: widget.profileInitial,
+        profileColor: widget.profileColor,
+        child: pages,
+      );
+    }
+
     if (wide) {
       return Scaffold(
         body: Row(
@@ -139,6 +154,8 @@ class _TabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sur télé, la recherche et le profil sont dans le menu de gauche.
+    if (isTv) return tab.builder(context);
     if (tab.overlayTopBar) {
       return Stack(
         children: [

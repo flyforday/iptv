@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'windows_updater.dart';
+import '../tv/tv_mode.dart';
 
 /// Une version publiée sur GitHub (Releases).
 class AppRelease {
@@ -170,6 +171,7 @@ class UpdateService {
             child: const Text('Plus tard'),
           ),
           FilledButton(
+            autofocus: isTv,
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(android ? 'Mettre à jour' : 'Télécharger'),
           ),
@@ -235,10 +237,13 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                   break;
                 case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
                   setState(
-                    () => _error =
-                        'Autorise Lemaire TV à installer des applications '
-                        '(Réglages > Applis > Lemaire TV > Installer des '
-                        'applis inconnues), puis réessaie.',
+                    () => _error = isTv
+                        ? 'Autorise Lemaire TV à installer des applications '
+                              '(Paramètres de la télé > Applis > Sécurité et '
+                              'restrictions > Sources inconnues), puis réessaie.'
+                        : 'Autorise Lemaire TV à installer des applications '
+                              '(Réglages > Applis > Lemaire TV > Installer des '
+                              'applis inconnues), puis réessaie.',
                   );
                   break;
                 case OtaStatus.ALREADY_RUNNING_ERROR:
@@ -287,7 +292,11 @@ class _DownloadDialogState extends State<_DownloadDialog> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Fermer'),
           ),
-          FilledButton(onPressed: _start, child: const Text('Réessayer')),
+          FilledButton(
+            autofocus: isTv,
+            onPressed: _start,
+            child: const Text('Réessayer'),
+          ),
         ],
       ],
     );
@@ -511,7 +520,11 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
             ),
             child: const Text('Télécharger'),
           ),
-          FilledButton(onPressed: _start, child: const Text('Réessayer')),
+          FilledButton(
+            autofocus: isTv,
+            onPressed: _start,
+            child: const Text('Réessayer'),
+          ),
         ],
       ],
     );

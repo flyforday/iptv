@@ -1,15 +1,85 @@
 name: Essais Android TV
 
+# Parcours complet à la télécommande dans un émulateur Google TV, avec un faux
+# fournisseur local (tool/tv) : aucun vrai code. Ne publie rien.
+
 on:
   push:
     branches: [claude/project-thread-zpe58u]
+  workflow_dispatch:
+
+concurrency:
+  group: essai-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
 
 jobs:
-  images:
+  tele:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - run: |
-          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
-          $SM --list 2>/dev/null | grep -E "tv;" | sort -u
-          $(dirname $SM)/avdmanager list device -c | grep -i tv
-          ls -l /dev/kvm; ls $ANDROID_HOME/build-tools $ANDROID_HOME/platforms
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+
+      # Même clé que les versions publiées : la mise à jour dans l'app est
+      # essayée pour de vrai, vers la dernière Release.
+      - name: Clé de signature
+        env:
+          ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        if: env.ANDROID_SIGNING_SEED != ''
+        run: |
+          pip install --quiet cryptography
+          python3 tool/make_keystore.py android/app/famille.p12
+          {
+            echo "storeFile=famille.p12"
+            echo "storeType=PKCS12"
+            echo "storePassword=$ANDROID_SIGNING_SEED"
+            echo "keyAlias=famille"
+            echo "keyPassword=$ANDROID_SIGNING_SEED"
+          } > android/key.properties
+
+      # Numéro 1 : la dernière Release est toujours plus récente.
+      - run: flutter build apk --release --target-platform android-x64 --build-number=1
+
+      - name: Faux fournisseur
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
+          bash tool/tv/videos.sh /tmp/videos
+          nohup python3 tool/tv/fournisseur.py /tmp/videos 8080 > /tmp/fournisseur.log 2>&1 &
+          sleep 2; curl -s "localhost:8080/player_api.php?username=demo&password=demo" | head -c 200
+
+      - name: Accélération de l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Parcours à la télécommande
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google-tv
+          arch: x86_64
+          profile: tv_1080p
+          ram-size: 3072M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Requêtes reçues par le faux fournisseur
+        if: always()
+        run: cut -c1-160 /tmp/fournisseur.log | sort | uniq -c | sort -rn | head -40

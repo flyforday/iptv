@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:another_iptv_player/repositories/user_preferences.dart';
 import 'package:another_iptv_player/services/player_state.dart';
 import 'package:another_iptv_player/widgets/player-buttons/back_button_widget.dart';
@@ -10,6 +12,11 @@ import 'package:another_iptv_player/widgets/player-buttons/video_title_widget.da
 import 'package:flutter/material.dart';
 import '../utils/app_themes.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import '../models/content_type.dart';
+import '../models/playlist_content_model.dart';
+import '../services/event_bus.dart';
+import '../tv/tv_mode.dart';
+import '../tv/tv_player.dart';
 
 class VideoWidget extends StatefulWidget {
   final VideoController controller;
@@ -89,6 +96,8 @@ class _VideoWidgetState extends State<VideoWidget> {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
+
+    if (isTv) return _TvVideo(widget: widget);
 
     switch (Theme.of(context).platform) {
       case TargetPlatform.android:
@@ -207,6 +216,65 @@ class _VideoWidgetState extends State<VideoWidget> {
           subtitleViewConfiguration: widget.subtitleViewConfiguration,
         );
     }
+  }
+}
+
+/// Lecture sur télé : tout se fait à la télécommande.
+class _TvVideo extends StatefulWidget {
+  final VideoWidget widget;
+
+  const _TvVideo({required this.widget});
+
+  @override
+  State<_TvVideo> createState() => _TvVideoState();
+}
+
+class _TvVideoState extends State<_TvVideo> {
+  late final StreamSubscription<ContentItem> _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Autre chaîne ou épisode suivant : nouveau titre.
+    _subscription = EventBus()
+        .on<ContentItem>('player_content_item')
+        .listen((_) => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = PlayerState.currentContent;
+    final type = content?.contentType;
+    // Un film a pour « file » toute sa catégorie : pas utile à l'écran.
+    final queue = type == ContentType.vod
+        ? const <ContentItem>[]
+        : PlayerState.queue ?? const <ContentItem>[];
+    return TvPlayer(
+      player: widget.widget.controller.player,
+      video: Video(
+        controller: widget.widget.controller,
+        controls: NoVideoControls,
+        resumeUponEnteringForegroundMode: true,
+        // Touche Accueil de la télé : le son s'arrête aussi.
+        pauseUponEnteringBackgroundMode: true,
+        subtitleViewConfiguration: widget.widget.subtitleViewConfiguration,
+      ),
+      title: PlayerState.title,
+      isLive: type == ContentType.liveStream,
+      entries: [for (final c in queue) TvPlayerEntry(c.name, c.imagePath)],
+      entryIndex: queue.indexWhere((c) => c.id == content?.id),
+      entriesLabel: type == ContentType.series ? 'Épisodes' : 'Chaînes',
+      onEntry: (i) => EventBus().emit('player_content_item_index_changed', i),
+      onGuide: LiveGuideButton.available
+          ? () => LiveGuideButton.open(context)
+          : null,
+    );
   }
 }
 

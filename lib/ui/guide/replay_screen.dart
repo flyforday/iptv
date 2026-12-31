@@ -13,6 +13,8 @@ import '../../services/app_state.dart';
 import '../../utils/app_themes.dart';
 import '../../utils/title_cleaner.dart';
 import 'channel_guide_screen.dart';
+import '../../tv/tv_mode.dart';
+import '../../tv/tv_player.dart';
 
 enum _ReplayState { playing, finished, failed }
 
@@ -206,6 +208,23 @@ class _ReplayScreenState extends State<ReplayScreen> {
   ];
 
   Widget _video(BuildContext context) {
+    if (isTv) {
+      final day = formatDay(_program.start, DateTime.now());
+      return TvPlayer(
+        player: _player,
+        video: Video(
+          key: _videoKey,
+          controller: _controller,
+          controls: NoVideoControls,
+        ),
+        title: _program.title,
+        subtitle:
+            '${cleanTitle(widget.channel.name)} · $day à '
+            '${formatClock(_program.start)}',
+        isLive: false,
+        onBackToLive: () => _leave(toLive: true),
+      );
+    }
     final video = Video(key: _videoKey, controller: _controller);
     switch (Theme.of(context).platform) {
       case TargetPlatform.macOS:

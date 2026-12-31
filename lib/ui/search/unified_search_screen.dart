@@ -10,6 +10,7 @@ import '../../services/movie_versions.dart';
 import '../../utils/title_cleaner.dart';
 import '../widgets/media_row.dart';
 import '../widgets/poster_card.dart';
+import '../../tv/tv_focus.dart';
 
 /// Une seule recherche pour les films, les séries et les chaînes.
 class UnifiedSearchScreen extends StatefulWidget {
@@ -151,7 +152,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
         titleSpacing: 0,
         title: Padding(
           padding: const EdgeInsets.only(right: 16),
-          child: TextField(
+          child: TvField(startEditing: true, builder: (context, node, readOnly) => TextField(focusNode: node, readOnly: readOnly, 
             controller: _controller,
             autofocus: true,
             onChanged: _onChanged,
@@ -172,8 +173,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                         _search('');
                       },
                     ),
-            ),
-          ),
+            ),)),
         ),
       ),
       body: body,

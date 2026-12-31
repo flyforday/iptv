@@ -1,0 +1,66 @@
+#!/bin/bash
+# Parcours à la télécommande dans un émulateur Google TV, profil fictif.
+# Captures dans captures/, puis recopiées dans le journal (base64).
+APP=com.flyforday.iptv
+mkdir -p captures
+k() { for x in "$@"; do adb shell input keyevent "$x"; sleep 0.7; done; }
+UP=19 DOWN=20 LEFT=21 RIGHT=22 OK=23 BACK=4 ENTER=66
+shot() { sleep "${2:-1.5}"; adb exec-out screencap -p > /tmp/s.png; convert /tmp/s.png -resize 1280x720 -quality 72 "captures/$1.jpg"; echo "capture $1"; }
+type_() { k $OK; sleep 1.5; adb shell input text "$1"; sleep 1; }
+start() { adb shell monkey -p $APP -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1; }
+
+adb logcat -c
+adb install -r "$1"
+echo "Écran : $(adb shell wm size) $(adb shell wm density)"
+adb shell pm list features | grep -E "leanback|television"
+echo "Lanceur TV : $(adb shell cmd package resolve-activity --brief -c android.intent.category.LEANBACK_LAUNCHER $APP | tail -1)"
+
+start; shot 01-mise-a-jour-proposee 14
+k $BACK; shot 02-bienvenue 2
+k $OK; shot 03-nouveau-profil 3
+type_ Test; shot 04-clavier
+k $ENTER; type_ 10.0.2.2:8080; k $ENTER
+type_ demo; k $ENTER; type_ demo; shot 05-codes-saisis; k $ENTER
+shot 06-accueil 25
+k $DOWN $RIGHT $RIGHT; shot 07-rangee
+k $DOWN; shot 08-rangee-suivante
+k $BACK; shot 09-menu
+k $DOWN $OK; shot 10-films 3
+k $RIGHT $OK; shot 11-fiche-film 5
+k $OK; shot 12-lecture-film 9
+shot 13-plein-ecran 6
+k $RIGHT $RIGHT $RIGHT; shot 14-avance 3
+k $DOWN $RIGHT $OK; shot 15-audio-sous-titres 2
+k $BACK $BACK $BACK; shot 16-apres-film 3
+k $BACK; k $DOWN $OK; shot 17-series 3
+k $OK; shot 18-fiche-serie 5
+k $BACK $BACK $DOWN $OK; shot 19-chaines 3
+k $DOWN $OK; shot 20-direct 9
+k $UP; shot 21-chaine-suivante 5
+k $OK $RIGHT $OK; shot 22-liste-chaines 2
+k $BACK $RIGHT $OK; shot 23-guide-depuis-direct 5
+k $UP $UP; shot 24-guide-programme
+k $OK; shot 25-replay 9
+k $OK; shot 26-replay-pause 2
+k $RIGHT $OK; shot 27-retour-au-direct 9
+k $BACK $BACK $BACK; shot 28-apres-direct 3
+k $UP $UP $UP $OK; shot 29-guide-chaines 4
+k $BACK $BACK $DOWN $DOWN $OK; shot 30-profil 2
+k $DOWN $OK; shot 31-reglages 4
+k $BACK $BACK $UP $UP $UP $UP $UP $UP $UP $OK; adb shell input text Horiz; shot 32-recherche 4
+
+echo "::group::Mise à jour dans l'app"
+adb shell appops set $APP REQUEST_INSTALL_PACKAGES allow
+echo "Avant : $(adb shell dumpsys package $APP | grep -m1 versionCode)"
+adb shell am force-stop $APP; start; sleep 12
+shot 33-mise-a-jour; k $OK; shot 34-telechargement 2
+for i in $(seq 1 24); do sleep 5; adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -qi install && break; done
+shot 35-installateur 3
+k $RIGHT $OK; sleep 25; shot 36-apres
+echo "Après : $(adb shell dumpsys package $APP | grep -m1 versionCode)"
+echo "::endgroup::"
+
+echo "::group::Journal de l'app"
+adb logcat -d | grep -E " flutter |AndroidRuntime|FATAL|ANR in" | tail -150
+echo "::endgroup::"
+for f in captures/*.jpg; do echo "@@DEBUT $(basename "$f")"; base64 -w 3000 "$f"; echo "@@FIN"; done

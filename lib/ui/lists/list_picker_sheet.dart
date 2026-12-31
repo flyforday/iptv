@@ -5,6 +5,7 @@ import '../../repositories/favorites_repository.dart';
 import '../../services/app_state.dart';
 import '../../services/custom_lists_service.dart';
 import '../../utils/app_themes.dart';
+import '../../tv/tv_focus.dart';
 
 /// Demande un nom de liste (création ou renommage).
 Future<String?> askListName(
@@ -24,14 +25,13 @@ Future<String?> askListName(
 
       return AlertDialog(
         title: Text(title),
-        content: TextField(
+        content: TvField(startEditing: true, builder: (context, node, readOnly) => TextField(focusNode: node, readOnly: readOnly, 
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => submit(),
-          decoration: const InputDecoration(hintText: 'Ex. Films de Noël'),
-        ),
+          decoration: const InputDecoration(hintText: 'Ex. Films de Noël'),)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),

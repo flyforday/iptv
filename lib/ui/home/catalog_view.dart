@@ -5,6 +5,7 @@ import '../../models/playlist_content_model.dart';
 import '../../utils/title_cleaner.dart';
 import '../widgets/media_row.dart';
 import '../widgets/poster_card.dart';
+import '../../tv/tv_mode.dart';
 
 /// Onglet Films / Séries / TV : une rangée par catégorie.
 class CatalogView extends StatelessWidget {
@@ -44,7 +45,7 @@ class CatalogView extends StatelessWidget {
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      padding: EdgeInsets.only(top: isTv ? 28 : 8, bottom: 24),
       itemCount: categories.length + (header == null ? 0 : 1),
       itemBuilder: (context, i) {
         if (header != null && i == 0) return header!;

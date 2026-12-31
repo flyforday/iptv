@@ -6,6 +6,8 @@ import '../../utils/app_themes.dart';
 import '../../utils/title_cleaner.dart';
 import 'app_image.dart';
 import 'poster_card.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 
 /// Affiche « à la une » en haut de l'accueil. Volontairement basse pour que
 /// les rangées de contenu soient visibles sans défiler.
@@ -163,6 +165,7 @@ class HeroBanner extends StatelessWidget {
                               const SizedBox(width: 18),
                             ],
                             FilledButton.icon(
+                              autofocus: isTv,
                               onPressed: onPlay,
                               icon: const Icon(
                                 Icons.play_arrow_rounded,
@@ -220,10 +223,12 @@ class _HeroBackground extends StatelessWidget {
       url: url,
       // Cadrage un peu haut : c'est là que sont les visages.
       alignment: const Alignment(0, -0.5),
+      // Télé : une image minuscule agrandie donne le flou sans calcul.
+      cacheWidth: isTv && blurred ? 24 : null,
       // Sans titre : il est déjà écrit par-dessus.
       fallback: (context) => const TitleArt(title: ''),
     );
-    if (blurred) {
+    if (blurred && !isTv) {
       image = RepaintBoundary(
         child: ImageFiltered(
           imageFilter: ImageFilter.blur(
@@ -298,23 +303,25 @@ class _RoundAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 26, color: theme.colorScheme.onSurface),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+    return TvFocusRing(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 26, color: theme.colorScheme.onSurface),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

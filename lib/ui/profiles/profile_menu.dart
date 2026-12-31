@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../screens/playlist_screen.dart';
 import 'profiles_view.dart';
+import '../../tv/tv_mode.dart';
 
 /// Menu du carré de profil (en haut à droite) : changer de profil ou
 /// ouvrir les réglages.
@@ -40,6 +41,7 @@ Future<void> showProfileMenu(
               ),
               const Divider(indent: 16, endIndent: 16),
               ListTile(
+                autofocus: isTv,
                 leading: const Icon(Icons.switch_account_rounded),
                 title: const Text('Changer de profil'),
                 onTap: () {

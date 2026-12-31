@@ -16,6 +16,7 @@ import '../lists/list_picker_sheet.dart';
 import '../widgets/media_row.dart';
 import '../widgets/poster_card.dart';
 import 'home_feed.dart';
+import '../../tv/tv_mode.dart';
 
 /// Contenu de l'onglet « Ma liste ».
 class MyListData {
@@ -133,7 +134,7 @@ class MyListView extends StatelessWidget {
         );
 
     final list = ListView(
-      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      padding: EdgeInsets.only(top: isTv ? 28 : 8, bottom: 24),
       children: [
         MediaRow<WatchHistory>(
           title: 'Vus récemment',
@@ -251,6 +252,7 @@ class _CustomListRow extends StatelessWidget {
                 builder: (context, scrollCtrl) => ListView.separated(
                   controller: scrollCtrl,
                   scrollDirection: Axis.horizontal,
+                  clipBehavior: isTv ? Clip.none : Clip.hardEdge,
                   padding: EdgeInsets.symmetric(horizontal: sizes.gutter),
                   itemCount: list.items.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
