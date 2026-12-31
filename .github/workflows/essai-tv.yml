@@ -1,0 +1,15 @@
+name: Essais Android TV
+
+on:
+  push:
+    branches: [claude/project-thread-zpe58u]
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
+          $SM --list 2>/dev/null | grep -E "tv;" | sort -u
+          $(dirname $SM)/avdmanager list device -c | grep -i tv
+          ls -l /dev/kvm; ls $ANDROID_HOME/build-tools $ANDROID_HOME/platforms
