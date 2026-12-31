@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../tv/tv_focus.dart';
 import '../../controllers/playlist_controller.dart';
 import '../../models/api_configuration_model.dart';
 import '../../models/playlist_model.dart';
 import '../../repositories/iptv_repository.dart';
 import '../../screens/m3u/new_m3u_playlist_screen.dart';
 import '../../screens/xtream-codes/xtream_code_data_loader_screen.dart';
-import '../../tv/tv_focus.dart';
 
 /// Codes Xtream trouvés dans un lien M3U de fournisseur
 /// (…/get.php?username=…&password=…).
