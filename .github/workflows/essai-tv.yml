@@ -4,8 +4,12 @@ name: Essais Android TV
 # fournisseur local (tool/tv) : aucun vrai code. Ne publie rien.
 
 on:
-  push:
-    branches: [claude/project-thread-zpe58u]
+  pull_request:
+    paths:
+      - 'lib/tv/**'
+      - 'tool/tv/**'
+      - 'android/app/src/main/**'
+      - '.github/workflows/essai-tv.yml'
   workflow_dispatch:
 
 concurrency:
@@ -19,12 +23,6 @@ jobs:
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { mode: complet, vo: mediacodec_embed }
-          - { mode: video, vo: '' }
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +57,8 @@ jobs:
             echo "keyPassword=$ANDROID_SIGNING_SEED"
           } > android/key.properties
 
+      # L'émulateur ne sait pas créer le contexte OpenGL de mpv (image noire) :
+      # l'essai passe par la sortie vidéo d'Android.
       - run: python3 tool/tv/diagnostic.py
 
       # Même code : l'APK de l'essai précédent est repris.
@@ -95,7 +95,7 @@ jobs:
           ram-size: 3072M
           disable-animations: false
           emulator-options: -feature -Vulkan -gpu swiftshader_indirect -no-window -noaudio -no-boot-anim
-          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk ${{ matrix.mode }} ${{ matrix.vo }}
+          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk
 
       - name: Requêtes reçues par le faux fournisseur
         if: always()

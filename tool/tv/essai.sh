@@ -19,7 +19,6 @@ adb shell pm list features | grep -E "leanback|television"
 echo "Lanceur TV : $(adb shell cmd package resolve-activity --brief -c android.intent.category.LEANBACK_LAUNCHER $APP | tail -1)"
 
 adb shell cmd locale set-app-locales $APP --locales fr-FR
-[ -n "$3" ] && adb shell setprop debug.essai.vo "$3"
 start; if attendre "Plus tard" 10; then shot 01-mise-a-jour-proposee; k $BACK; fi
 shot 02-bienvenue 2
 k $OK; shot 03-nouveau-profil 3
@@ -33,10 +32,6 @@ k $BACK; shot 09-menu
 k $DOWN $OK; shot 10-films 3
 k $RIGHT $OK; shot 11-fiche-film 5
 k $OK; shot 12-lecture-film 9
-if [ "$2" = video ]; then
-  adb logcat -d | grep -iE "flutter |gralloc|EGL|ImageReader|MPV" | tail -200
-  exit 0
-fi
 shot 13-plein-ecran 6
 k $RIGHT $RIGHT $RIGHT; shot 14-avance 3
 k $DOWN $RIGHT $OK; shot 15-audio-sous-titres 2
@@ -72,5 +67,5 @@ echo "Après : $(adb shell dumpsys package $APP | grep -m1 versionCode)"
 echo "::endgroup::"
 
 echo "::group::Journal de l'app"
-adb logcat -d | grep -E " flutter |FATAL|ANR in" | grep -v "MPV" | tail -150
+adb logcat -d | grep -E " flutter |FATAL|ANR in" | tail -150
 echo "::endgroup::"
