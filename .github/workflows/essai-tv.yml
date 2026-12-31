@@ -19,6 +19,13 @@ jobs:
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: complet, options: '-feature -Vulkan -gpu swiftshader_indirect' }
+          - { mode: video, options: '-feature -Vulkan -gpu swangle_indirect' }
+          - { mode: video, options: '-gpu lavapipe' }
     steps:
       - uses: actions/checkout@v4
 
@@ -86,8 +93,8 @@ jobs:
           profile: tv_1080p
           ram-size: 3072M
           disable-animations: false
-          emulator-options: -feature -Vulkan -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk
+          emulator-options: ${{ matrix.options }} -no-window -noaudio -no-boot-anim
+          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk ${{ matrix.mode }}
 
       - name: Requêtes reçues par le faux fournisseur
         if: always()

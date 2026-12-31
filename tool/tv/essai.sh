@@ -16,6 +16,7 @@ echo "Écran : $(adb shell wm size) $(adb shell wm density)"
 adb shell pm list features | grep -E "leanback|television"
 echo "Lanceur TV : $(adb shell cmd package resolve-activity --brief -c android.intent.category.LEANBACK_LAUNCHER $APP | tail -1)"
 
+adb shell cmd locale set-app-locales $APP --locales fr-FR
 start; shot 01-mise-a-jour-proposee 14
 k $BACK; shot 02-bienvenue 2
 k $OK; shot 03-nouveau-profil 3
@@ -29,6 +30,10 @@ k $BACK; shot 09-menu
 k $DOWN $OK; shot 10-films 3
 k $RIGHT $OK; shot 11-fiche-film 5
 k $OK; shot 12-lecture-film 9
+if [ "$2" = video ]; then
+  adb logcat -d | grep -iE "flutter |gralloc|EGL|ImageReader|HardwareBuffer|BufferQueue|mpv|GLConsumer" | tail -120
+  exit 0
+fi
 shot 13-plein-ecran 6
 k $RIGHT $RIGHT $RIGHT; shot 14-avance 3
 k $DOWN $RIGHT $OK; shot 15-audio-sous-titres 2
@@ -49,7 +54,7 @@ k $RIGHT $UP $UP $UP $UP $OK; shot 29-guide-chaines 4
 k $BACK; sleep 1; k $BACK $DOWN $DOWN $OK; shot 30-profil 2
 k $DOWN $OK; shot 31-reglages 4
 k $BACK; sleep 1; shot 31b-retour-menu
-k $UP $UP $UP $UP $UP $UP $UP $OK; sleep 2; type_ Horiz; shot 32-recherche 4
+k $UP $UP $UP $UP $UP $UP $UP $OK; sleep 2; adb shell input text Horiz; shot 32-recherche 4
 k $ENTER; shot 32b-resultats 3
 
 echo "::group::Mise à jour dans l'app"
@@ -59,8 +64,10 @@ adb shell am force-stop $APP; start; sleep 12
 shot 33-mise-a-jour; k $OK; shot 34-telechargement 2
 for i in $(seq 1 24); do sleep 5; adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -qi install && break; done
 shot 35-installateur 3
-k $LEFT $OK; sleep 30; start; shot 36-apres 15
+k $LEFT $OK; sleep 30; k $OK; shot 36-apres 15
 echo "Après : $(adb shell dumpsys package $APP | grep -m1 versionCode)"
+# Témoin : la même vidéo dans la version publiée.
+adb shell input tap 960 540; shot 37-temoin 10; adb shell input tap 960 540; shot 38-temoin 10
 echo "::endgroup::"
 
 echo "::group::Journal de l'app"
