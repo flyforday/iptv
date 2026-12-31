@@ -23,9 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mode: complet, options: '-feature -Vulkan -gpu swiftshader_indirect' }
-          - { mode: video, options: '-feature -Vulkan -gpu swangle_indirect' }
-          - { mode: video, options: '-gpu lavapipe' }
+          - { mode: complet, vo: mediacodec_embed }
+          - { mode: video, vo: '' }
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +59,8 @@ jobs:
             echo "keyPassword=$ANDROID_SIGNING_SEED"
           } > android/key.properties
 
+      - run: python3 tool/tv/diagnostic.py
+
       # Même code : l'APK de l'essai précédent est repris.
       - uses: actions/cache@v4
         id: apk
@@ -93,8 +94,8 @@ jobs:
           profile: tv_1080p
           ram-size: 3072M
           disable-animations: false
-          emulator-options: ${{ matrix.options }} -no-window -noaudio -no-boot-anim
-          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk ${{ matrix.mode }}
+          emulator-options: -feature -Vulkan -gpu swiftshader_indirect -no-window -noaudio -no-boot-anim
+          script: bash tool/tv/essai.sh build/app/outputs/flutter-apk/app-release.apk ${{ matrix.mode }} ${{ matrix.vo }}
 
       - name: Requêtes reçues par le faux fournisseur
         if: always()

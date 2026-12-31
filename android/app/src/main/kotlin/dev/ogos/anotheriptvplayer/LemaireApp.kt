@@ -6,8 +6,9 @@ import io.flutter.FlutterInjector
 
 /**
  * Sur une télé, l'app est dessinée par le moteur Skia. Beaucoup de télés n'ont
- * pas Vulkan : le moteur récent y passe par OpenGL ES, et l'image des vidéos y
- * reste noire (vu dans l'émulateur Google TV). Rien ne change sur téléphone.
+ * pas Vulkan, et le nouveau moteur de Flutter y passerait par OpenGL ES, avec
+ * des images noires connues sur d'anciens Android (flutter/flutter#160480).
+ * Rien ne change sur téléphone.
  */
 class LemaireApp : Application() {
     override fun onCreate() {
