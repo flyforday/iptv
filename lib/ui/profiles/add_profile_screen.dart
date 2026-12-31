@@ -320,7 +320,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Tes codes restent sur ce téléphone et ne sont '
+                          'Tes codes restent sur cet appareil et ne sont '
                           'envoyés qu’à ton fournisseur.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: muted,

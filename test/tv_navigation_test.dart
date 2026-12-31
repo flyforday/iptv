@@ -135,6 +135,17 @@ void main() {
     expect(rect.left, greaterThan(TvShell.railWidth * 2 - 1));
   });
 
+  testWidgets('la page suit la vignette choisie en hauteur', (t) async {
+    await show(t, shell([]));
+    await press(t, [down]);
+    for (final move in [down, right, down, right, right, up, up]) {
+      await press(t, [move]);
+      final rect = FocusManager.instance.primaryFocus!.rect;
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(1080));
+    }
+  });
+
   testWidgets('menu : gauche l’ouvre, OK change d’onglet', (t) async {
     final opened = <String>[];
     await show(t, shell(opened));

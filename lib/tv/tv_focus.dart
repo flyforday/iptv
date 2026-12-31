@@ -52,19 +52,21 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
 
   static void focus(FocusNode node) {
     node.requestFocus();
-    final context = node.context;
-    final box = context?.findRenderObject();
-    if (context == null || box == null) return;
-    for (final (axis, alignment) in [
-      (Axis.vertical, 0.5),
-      (Axis.horizontal, 0.15),
-    ]) {
-      Scrollable.maybeOf(context, axis: axis)?.position.ensureVisible(
+    // Chaque liste ramène ce qu'elle contient directement : la rangée amène la
+    // vignette, puis la page amène la rangée.
+    BuildContext? context = node.context;
+    while (context != null) {
+      final box = context.findRenderObject();
+      final list = Scrollable.maybeOf(context);
+      if (box == null || list == null) return;
+      final vertical = axisDirectionToAxis(list.axisDirection) == Axis.vertical;
+      list.position.ensureVisible(
         box,
-        alignment: alignment,
+        alignment: vertical ? 0.5 : 0.15,
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
       );
+      context = list.context;
     }
   }
 
