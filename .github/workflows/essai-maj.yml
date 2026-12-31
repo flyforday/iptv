@@ -43,7 +43,9 @@ jobs:
 
       - name: Emballer
         shell: pwsh
-        run: ./tool/windows/emballer.ps1 -Zip essai.zip
+        run: |
+          ./tool/windows/emballer.ps1 -Zip essai.zip
+          ./tool/windows/installateur.ps1
 
       - name: Fichier bloqué, la version en place reste intacte
         shell: pwsh
@@ -71,6 +73,16 @@ jobs:
           $v53 = "$env:RUNNER_TEMP\v53.zip"
           Invoke-WebRequest https://github.com/flyforday/iptv/releases/download/v53/LemaireTV-Windows.zip -OutFile $v53
           ./tool/windows/test_reinstall.ps1 -From v45 -ToZip $v53 -Out resultat/reinstallation-53
+
+      - name: Installateur en un double-clic, par-dessus la v45
+        if: '!cancelled()'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Remove-Item "$env:APPDATA\Lemaire" -Recurse -Force -ErrorAction SilentlyContinue
+          $n = (gh api repos/${{ github.repository }}/releases/latest --jq .tag_name).TrimStart('v')
+          ./tool/windows/test_installateur.ps1 -Setup .\LemaireTV-Installer.exe -From v45 -Expect $n -Out resultat/installateur
 
       - uses: actions/upload-artifact@v4
         if: '!cancelled()'
