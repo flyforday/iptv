@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:media_kit/media_kit.dart' hide PlayerState;
 
 import '../repositories/user_preferences.dart';
+import '../services/player_state.dart';
 import '../ui/widgets/app_image.dart';
 import '../utils/app_themes.dart';
 import '../utils/title_cleaner.dart';
@@ -281,6 +282,17 @@ class _TvPlayerState extends State<TvPlayer> {
     if (mounted) _armHide();
   }
 
+  /// Piste réellement lue : « auto » laisse le lecteur choisir.
+  Future<String> _playedId(String id, String property) async {
+    final native = _player.platform;
+    if (id != 'auto' || native is! NativePlayer) return id;
+    try {
+      return await native.getProperty(property);
+    } catch (_) {
+      return id;
+    }
+  }
+
   Future<void> _openTracks() async {
     final audios = _player.state.tracks.audio
         .where((t) => t.id != 'auto' && t.id != 'no')
@@ -289,11 +301,13 @@ class _TvPlayerState extends State<TvPlayer> {
         .where((t) => t.id != 'auto' && t.id != 'no')
         .toList();
     final track = _player.state.track;
-    final audioId = track.audio.id == 'auto' && audios.isNotEmpty
-        ? audios.first.id
-        : track.audio.id;
-    final subtitleOff =
-        track.subtitle.id == 'no' || track.subtitle.id == 'auto';
+    final playedAudio = await _playedId(track.audio.id, 'aid');
+    final subtitleId = await _playedId(track.subtitle.id, 'sid');
+    if (!mounted) return;
+    final audioId = audios.any((a) => a.id == playedAudio)
+        ? playedAudio
+        : audios.firstOrNull?.id;
+    final subtitleOff = !subtitles.any((s) => s.id == subtitleId);
 
     final items = <Widget>[
       const TvPanelHeader('Langue audio'),
@@ -328,7 +342,7 @@ class _TvPlayerState extends State<TvPlayer> {
         Builder(
           builder: (context) => TvPanelItem(
             label: trackLabel(s.title, s.language, i),
-            selected: s.id == track.subtitle.id,
+            selected: s.id == subtitleId,
             onTap: () async {
               Navigator.pop(context);
               await _player.setSubtitleTrack(s);
@@ -365,6 +379,12 @@ class _TvPlayerState extends State<TvPlayer> {
               fit: StackFit.expand,
               children: [
                 ExcludeFocus(child: widget.video),
+                Positioned(
+                  left: 80,
+                  right: 80,
+                  bottom: _overlay == _Overlay.controls ? 150 : 34,
+                  child: _subtitles(),
+                ),
                 if (_player.state.buffering)
                   const Center(
                     child: SizedBox(
@@ -389,6 +409,31 @@ class _TvPlayerState extends State<TvPlayer> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Sous-titres lisibles de loin, au-dessus des commandes.
+  Widget _subtitles() {
+    return StreamBuilder<List<String>>(
+      stream: _player.stream.subtitle,
+      initialData: _player.state.subtitle,
+      builder: (context, snapshot) {
+        final text = (snapshot.data ?? const <String>[])
+            .map((line) => line.trim())
+            .where((line) => line.isNotEmpty)
+            .join('\n');
+        if (text.isEmpty) return const SizedBox.shrink();
+        final style = PlayerState.subtitleConfiguration.style;
+        return Text(
+          text,
+          textAlign: TextAlign.center,
+          textScaler: TextScaler.noScaling,
+          style: style.copyWith(
+            fontSize: (style.fontSize ?? 32) * 0.85,
+            shadows: const [Shadow(blurRadius: 6), Shadow(blurRadius: 2)],
+          ),
+        );
+      },
     );
   }
 

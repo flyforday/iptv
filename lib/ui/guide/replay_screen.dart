@@ -220,6 +220,10 @@ class _ReplayScreenState extends State<ReplayScreen> {
           key: _videoKey,
           controller: _controller,
           controls: NoVideoControls,
+          // Affichés par TvPlayer.
+          subtitleViewConfiguration: const SubtitleViewConfiguration(
+            visible: false,
+          ),
         ),
         title: _program.title,
         subtitle:

@@ -67,9 +67,11 @@ class _TvShellState extends State<TvShell> {
 
   /// Passe du menu au premier élément visible de l'onglet.
   void _enterContent() {
+    final area = _content.rect;
     FocusNode? first;
     for (final n in _content.traversalDescendants) {
-      if (n.context == null || n.rect.isEmpty || n.rect.top < 0) continue;
+      if (n.context == null || n.rect.isEmpty) continue;
+      if (n.rect.top < 0 || n.rect.left < area.left) continue;
       final f = first?.rect;
       if (f == null ||
           n.rect.top < f.top ||
@@ -77,7 +79,7 @@ class _TvShellState extends State<TvShell> {
         first = n;
       }
     }
-    first?.requestFocus();
+    if (first != null) TvTraversalPolicy.focus(first);
   }
 
   Future<void> _onBack() async {

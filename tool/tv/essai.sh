@@ -45,10 +45,12 @@ k $OK; shot 25-replay 9
 k $OK; shot 26-replay-pause 2
 k $RIGHT $OK; shot 27-retour-au-direct 9
 k $BACK $BACK $BACK; shot 28-apres-direct 3
-k $UP $UP $UP $OK; shot 29-guide-chaines 4
-k $BACK $BACK $DOWN $DOWN $OK; shot 30-profil 2
+k $RIGHT $UP $UP $UP $UP $OK; shot 29-guide-chaines 4
+k $BACK; sleep 1; k $BACK $DOWN $DOWN $OK; shot 30-profil 2
 k $DOWN $OK; shot 31-reglages 4
-k $BACK $BACK $UP $UP $UP $UP $UP $UP $UP $OK; adb shell input text Horiz; shot 32-recherche 4
+k $BACK; sleep 1; shot 31b-retour-menu
+k $UP $UP $UP $UP $UP $UP $UP $OK; sleep 2; type_ Horiz; shot 32-recherche 4
+k $ENTER; shot 32b-resultats 3
 
 echo "::group::Mise à jour dans l'app"
 adb shell appops set $APP REQUEST_INSTALL_PACKAGES allow
@@ -57,10 +59,10 @@ adb shell am force-stop $APP; start; sleep 12
 shot 33-mise-a-jour; k $OK; shot 34-telechargement 2
 for i in $(seq 1 24); do sleep 5; adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -qi install && break; done
 shot 35-installateur 3
-k $RIGHT $OK; sleep 25; shot 36-apres
+k $LEFT $OK; sleep 30; start; shot 36-apres 15
 echo "Après : $(adb shell dumpsys package $APP | grep -m1 versionCode)"
 echo "::endgroup::"
 
 echo "::group::Journal de l'app"
-adb logcat -d | grep -E " flutter |AndroidRuntime|FATAL|ANR in" | tail -150
+adb logcat -d | grep -E " flutter |FATAL|ANR in|VideoOutput|ImageReader|Impeller|EGL|mpv" | tail -150
 echo "::endgroup::"

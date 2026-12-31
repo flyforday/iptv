@@ -20,7 +20,7 @@
     <application
         android:label="Lemaire TV"
         android:usesCleartextTraffic="true"
-        android:name="${applicationName}"
+        android:name="dev.ogos.anotheriptvplayer.LemaireApp"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner">
 

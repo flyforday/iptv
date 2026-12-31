@@ -263,7 +263,10 @@ class _TvVideoState extends State<_TvVideo> {
         resumeUponEnteringForegroundMode: true,
         // Touche Accueil de la télé : le son s'arrête aussi.
         pauseUponEnteringBackgroundMode: true,
-        subtitleViewConfiguration: widget.widget.subtitleViewConfiguration,
+        // Affichés par TvPlayer.
+        subtitleViewConfiguration: const SubtitleViewConfiguration(
+          visible: false,
+        ),
       ),
       title: PlayerState.title,
       isLive: type == ContentType.liveStream,

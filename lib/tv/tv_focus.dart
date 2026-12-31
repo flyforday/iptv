@@ -242,7 +242,7 @@ class _TvFrameState extends State<TvFrame> {
       final dy = a.rect.top.compareTo(b.rect.top);
       return dy != 0 ? dy : a.rect.left.compareTo(b.rect.left);
     });
-    from.first.requestFocus();
+    TvTraversalPolicy.focus(from.first);
   }
 
   @override
