@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../utils/app_themes.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 import '../home/main_shell.dart';
 
 class ProfileEntry {
@@ -120,6 +122,7 @@ class _ProfilesViewState extends State<ProfilesView> {
                               size: tile,
                               profile: p,
                               editing: _editing,
+                              autofocus: isTv && p == widget.profiles.first,
                               onTap: () => _editing
                                   ? widget.onDelete(p)
                                   : widget.onOpen(p),
@@ -144,12 +147,14 @@ class _ProfileTile extends StatelessWidget {
   final double size;
   final ProfileEntry profile;
   final bool editing;
+  final bool autofocus;
   final VoidCallback onTap;
 
   const _ProfileTile({
     required this.size,
     required this.profile,
     required this.editing,
+    this.autofocus = false,
     required this.onTap,
   });
 
@@ -160,7 +165,12 @@ class _ProfileTile extends StatelessWidget {
     final color = ProfilesView.colorFor(profile.id);
     return SizedBox(
       width: size,
-      child: InkWell(
+      child: TvFocusRing(
+        radius: 16,
+        scale: 1.05,
+        child: InkWell(
+        autofocus: autofocus,
+        focusColor: isTv ? Colors.transparent : null,
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Column(
@@ -223,6 +233,7 @@ class _ProfileTile extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -239,7 +250,11 @@ class _AddTile extends StatelessWidget {
     final theme = Theme.of(context);
     return SizedBox(
       width: size,
-      child: InkWell(
+      child: TvFocusRing(
+        radius: 16,
+        scale: 1.05,
+        child: InkWell(
+        focusColor: isTv ? Colors.transparent : null,
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Column(
@@ -274,6 +289,7 @@ class _AddTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

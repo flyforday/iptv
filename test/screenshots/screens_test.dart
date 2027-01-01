@@ -35,6 +35,8 @@ import 'package:another_iptv_player/ui/home/main_shell.dart';
 import 'package:another_iptv_player/ui/home/my_list_tab.dart';
 import 'package:another_iptv_player/ui/widgets/app_image.dart';
 import 'package:another_iptv_player/ui/widgets/poster_card.dart';
+import 'package:another_iptv_player/tv/tv_focus.dart';
+import 'package:another_iptv_player/tv/tv_mode.dart';
 import 'package:another_iptv_player/utils/app_themes.dart';
 import 'package:another_iptv_player/controllers/playlist_controller.dart';
 import 'package:another_iptv_player/l10n/app_localizations.dart';
@@ -282,6 +284,7 @@ Widget _app(Brightness b, Widget home) => MaterialApp(
   theme: AppThemes.lightTheme,
   darkTheme: AppThemes.darkTheme,
   themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+  builder: (_, child) => isTv ? TvFrame(child: child!) : child!,
   home: home,
 );
 
@@ -584,6 +587,7 @@ const _tabletPortrait = _Device('tablette_portrait', Size(820, 1180), 1, 24);
 const _pcFullHd = _Device('pc_fullhd', Size(1920, 1050), 1, 0);
 const _tablet = _Device('tablet', Size(1180, 820), 2, 24);
 const _pc = _Device('pc', Size(1366, 768), 1, 0);
+const _tv = _Device('tele', Size(960, 540), 2, 0);
 
 void main() {
   setUpAll(() async {
@@ -760,5 +764,93 @@ void main() {
       ),
     ));
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  // Télé : pilotée à la télécommande, un élément toujours sélectionné.
+  Future<void> tele(
+    WidgetTester t,
+    String name,
+    Widget Function() build, {
+    List<LogicalKeyboardKey> keys = const [],
+    Brightness b = Brightness.dark,
+  }) async {
+    debugIsTv = true;
+    addTearDown(() => debugIsTv = false);
+    if (_images.isEmpty) await t.runAsync(_loadImages);
+    t.view.physicalSize = _tv.size * _tv.ratio;
+    t.view.devicePixelRatio = _tv.ratio;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(b, build()));
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
+    for (final k in keys) {
+      await t.sendKeyEvent(k);
+      for (var i = 0; i < 3; i++) {
+        await t.pump(const Duration(milliseconds: 150));
+      }
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('out/${name}_tele_${b.name}.png'),
+    );
+    await t.pumpWidget(const SizedBox());
+  }
+
+  const down = LogicalKeyboardKey.arrowDown;
+  const left = LogicalKeyboardKey.arrowLeft;
+  const right = LogicalKeyboardKey.arrowRight;
+  for (final b in Brightness.values) {
+    testWidgets('tele accueil ${b.name}', (t) async {
+      await tele(t, 'accueil', () => _shell(index: 0, topInset: 20), b: b);
+    });
+  }
+  testWidgets('tele accueil rangees', (t) async {
+    await tele(t, 'accueil_rangees', () => _shell(index: 0, topInset: 20, backdrop: true),
+        keys: [down, right, right, down]);
+  });
+  testWidgets('tele menu', (t) async {
+    await tele(t, 'menu', () => _shell(index: 1, topInset: 20), keys: [left]);
+  });
+  testWidgets('tele chaines', (t) async {
+    await tele(t, 'chaines', () => _shell(index: 3, topInset: 20), keys: [down, right]);
+  });
+  testWidgets('tele ma liste', (t) async {
+    await tele(t, 'maliste', () => _shell(index: 4, topInset: 20), keys: [down]);
+  });
+  testWidgets('tele film', (t) async {
+    await tele(t, 'film', _movieDetail);
+  });
+  testWidgets('tele serie', (t) async {
+    await tele(t, 'serie', _seriesDetail, keys: [down, down, down, down]);
+  });
+  testWidgets('tele guide', (t) async {
+    await tele(t, 'guide', _guide, keys: [LogicalKeyboardKey.arrowUp]);
+  });
+  testWidgets('tele guide chaines', (t) async {
+    await tele(t, 'guide_chaines', _guideChannels);
+  });
+  testWidgets('tele profils', (t) async {
+    await tele(t, 'profils', () => ProfilesView(
+      profiles: const [
+        ProfileEntry(id: 'a', name: 'Léo', subtitle: 'Codes Xtream'),
+        ProfileEntry(id: 'b', name: 'Maman', subtitle: 'Codes Xtream'),
+      ],
+      onOpen: (_) {},
+      onAdd: () {},
+      onDelete: (_) {},
+    ));
+  });
+  testWidgets('tele ajout', (t) async {
+    await tele(t, 'ajout_profil', () => ChangeNotifierProvider(
+      create: (_) => PlaylistController(),
+      child: const AddProfileScreen(),
+    ), keys: [down]);
+  });
+  testWidgets('tele grille', (t) async {
+    await tele(t, 'grille', () => Scaffold(
+      appBar: AppBar(title: const Text('Films de Noël')),
+      body: ContentGrid(items: _range(_movie, 0, 40), onItemTap: (_) {}),
+    ), keys: [down, right]);
   });
 }

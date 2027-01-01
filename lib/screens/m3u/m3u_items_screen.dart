@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/content_type.dart';
 import '../../models/playlist_content_model.dart';
 import '../../utils/navigate_by_content_type.dart';
+import '../../tv/tv_focus.dart';
 
 class M3uItemsScreen extends StatefulWidget {
   final List<M3uItem> m3uItems;
@@ -77,14 +78,19 @@ class _M3uItemsScreenState extends State<M3uItemsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: context.loc.search,
-                  border: InputBorder.none,
+            ? TvField(
+                startEditing: true,
+                builder: (context, node, readOnly) => TextField(
+                  focusNode: node,
+                  readOnly: readOnly,
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: context.loc.search,
+                    border: InputBorder.none,
+                  ),
+                  onChanged: _filterItems,
                 ),
-                onChanged: _filterItems,
               )
             : SelectableText(
                 context.loc.iptv_channels_count(filteredItems.length),

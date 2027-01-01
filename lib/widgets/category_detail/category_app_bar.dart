@@ -1,5 +1,6 @@
 import 'package:another_iptv_player/l10n/localization_extension.dart';
 import 'package:flutter/material.dart';
+import '../../tv/tv_focus.dart';
 
 class CategoryAppBar extends StatelessWidget {
   final String title;
@@ -45,14 +46,13 @@ class CategoryAppBar extends StatelessWidget {
   }
 
   Widget _buildSearchField(BuildContext context) {
-    return TextField(
+    return TvField(startEditing: true, builder: (context, node, readOnly) => TextField(focusNode: node, readOnly: readOnly, 
       controller: searchController,
       decoration: InputDecoration(
         hintText: context.loc.search,
         border: InputBorder.none,
       ),
       autofocus: true,
-      onChanged: onSearchChanged,
-    );
+      onChanged: onSearchChanged,));
   }
 }

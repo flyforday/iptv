@@ -4,6 +4,8 @@ import '../../utils/title_cleaner.dart';
 
 import '../../utils/app_themes.dart';
 import 'app_image.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 
 /// Forme d'une vignette.
 enum PosterShape {
@@ -24,9 +26,9 @@ extension PosterShapeSize on PosterShape {
       case PosterShape.poster:
         return width * 1.5;
       case PosterShape.landscape:
-        return width * 9 / 16 + 48;
+        return width * 9 / 16 + (isTv ? 56 : 48);
       case PosterShape.channel:
-        return width * 0.62 + 30;
+        return width * 0.62 + (isTv ? 34 : 30);
     }
   }
 }
@@ -67,14 +69,18 @@ class PosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    switch (shape) {
-      case PosterShape.poster:
-        return _poster(context);
-      case PosterShape.landscape:
-        return _landscape(context);
-      case PosterShape.channel:
-        return _channel(context);
-    }
+    final card = switch (shape) {
+      PosterShape.poster => _poster(context),
+      PosterShape.landscape => _landscape(context),
+      PosterShape.channel => _channel(context),
+    };
+    return TvFocusRing(
+      radius: _radius,
+      scale: 1.05,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: card,
+    );
   }
 
   Widget _tap({required Widget child, required BorderRadius radius}) {
@@ -82,7 +88,13 @@ class PosterCard extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        // Télé : le contour suffit, l'affiche garde ses couleurs.
+        focusColor: isTv ? Colors.transparent : null,
+        child: child,
+      ),
     );
   }
 

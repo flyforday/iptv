@@ -7,6 +7,8 @@ import '../../utils/app_themes.dart';
 import '../widgets/app_image.dart';
 import '../widgets/poster_card.dart';
 import '../../utils/title_cleaner.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 
 /// Fiche d'un film ou d'une série, façon plateforme de streaming.
 /// Purement visuelle : toutes les données et actions viennent de l'appelant.
@@ -131,11 +133,13 @@ class DetailView extends StatelessWidget {
               ),
             ],
           ),
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + 8,
-            left: 12,
-            child: const _BackButton(),
-          ),
+          // Télé : la touche Retour de la télécommande suffit.
+          if (!isTv)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 8,
+              left: 12,
+              child: const _BackButton(),
+            ),
         ],
       ),
     );
@@ -175,6 +179,14 @@ class _Backdrop extends StatelessWidget {
   }
 
   Widget _blurredPoster(BuildContext context) {
+    if (isTv) {
+      // Une image minuscule agrandie donne le flou sans calcul.
+      return AppImage(
+        url: view.posterUrl,
+        cacheWidth: 24,
+        fallback: (_) => TitleArt(title: view.title),
+      );
+    }
     return ClipRect(
       child: ImageFiltered(
         imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
@@ -276,7 +288,12 @@ class _TabletHeader extends StatelessWidget {
         Positioned.fill(child: _Backdrop(view: view)),
         const Positioned.fill(child: _Fade()),
         Padding(
-          padding: EdgeInsets.fromLTRB(gutter, top + 72, gutter, 8),
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            top + (isTv ? 32 : 72),
+            gutter,
+            8,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -424,6 +441,7 @@ class _InfoBlock extends StatelessWidget {
         SizedBox(
           height: 50,
           child: FilledButton.icon(
+            autofocus: isTv,
             onPressed: view.onPlay,
             icon: const Icon(Icons.play_arrow_rounded, size: 30),
             label: Text(view.playLabel),
@@ -490,28 +508,30 @@ class _ActionButton extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 26,
-                color: active ? AppColors.pink : theme.colorScheme.onSurface,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
+      child: TvFocusRing(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 26,
+                  color: active ? AppColors.pink : theme.colorScheme.onSurface,
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -577,9 +597,14 @@ class _ExpandableTextState extends State<_ExpandableText> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: () => setState(() => _open = !_open),
-      child: AnimatedSize(
+    void toggle() => setState(() => _open = !_open);
+    Widget tappable(Widget child) => isTv
+        ? TvFocusRing(
+            child: InkWell(onTap: toggle, child: child),
+          )
+        : GestureDetector(onTap: toggle, child: child);
+    return tappable(
+      AnimatedSize(
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.topCenter,
         child: Text(

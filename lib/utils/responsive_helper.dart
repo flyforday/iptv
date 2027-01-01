@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../tv/tv_mode.dart';
 
 class ResponsiveHelper {
   static double getCardWidth(BuildContext context) {
@@ -26,6 +27,7 @@ class ResponsiveHelper {
   }
 
   static int getCrossAxisCount(BuildContext context) {
+    if (isTv) return 6;
     double screenWidth = MediaQuery.of(context).size.width;
 
     if (screenWidth >= 1200) {

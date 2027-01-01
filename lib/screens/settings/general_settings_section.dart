@@ -25,6 +25,7 @@ import '../m3u/m3u_data_loader_screen.dart';
 import '../playlist_screen.dart';
 import '../xtream-codes/xtream_code_data_loader_screen.dart';
 import 'category_settings_section.dart';
+import '../../tv/tv_mode.dart';
 
 final controller = XtreamCodeHomeController(true);
 
@@ -263,7 +264,8 @@ class _GeneralSettingsWidgetState extends State<GeneralSettingsWidget> {
         Card(
           child: Column(
             children: [
-              SwitchListTile(
+              // Télé : quitter l'app arrête toujours la lecture.
+              if (!isTv) SwitchListTile(
                 secondary: const Icon(Icons.play_circle_outline),
                 title: Text(context.loc.continue_on_background),
                 subtitle: Text(
@@ -271,7 +273,7 @@ class _GeneralSettingsWidgetState extends State<GeneralSettingsWidget> {
                 value: _backgroundPlayEnabled,
                 onChanged: _saveBackgroundPlaySetting,
               ),
-              const Divider(height: 1),
+              if (!isTv) const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.subtitles_outlined),
                 title: Text(context.loc.subtitle_settings),
@@ -289,8 +291,9 @@ class _GeneralSettingsWidgetState extends State<GeneralSettingsWidget> {
                 },
               ),
               // Player gesture settings - Only show on mobile platforms (Android & iOS)
-              if (Theme.of(context).platform == TargetPlatform.android ||
-                  Theme.of(context).platform == TargetPlatform.iOS) ...[
+              if (!isTv &&
+                  (Theme.of(context).platform == TargetPlatform.android ||
+                      Theme.of(context).platform == TargetPlatform.iOS)) ...[
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.brightness_6),

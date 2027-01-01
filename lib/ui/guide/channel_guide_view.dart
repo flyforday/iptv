@@ -4,6 +4,7 @@ import '../../models/epg_program.dart';
 import '../../utils/app_themes.dart';
 import '../../utils/helpers.dart';
 import '../widgets/arrow_scroller.dart';
+import '../../tv/tv_mode.dart';
 
 /// Guide d'une chaîne : un jour à la fois, les programmes passés encore
 /// disponibles ont un bouton « Revoir ».
@@ -63,6 +64,16 @@ class _ChannelGuideViewState extends State<ChannelGuideView> {
   ProgramStatus _status(EpgProgram p) =>
       programStatus(p, archiveDays: widget.archiveDays, now: widget.now);
 
+  void _explainUpcoming() {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Ce programme n’a pas encore commencé.'),
+        ),
+      );
+  }
+
   void _explainUnavailable() {
     final days = widget.archiveDays;
     ScaffoldMessenger.of(context)
@@ -115,6 +126,11 @@ class _ChannelGuideViewState extends State<ChannelGuideView> {
                     onReplay: () => widget.onReplay(programs[i]),
                     onWatchLive: widget.onWatchLive,
                     onUnavailable: _explainUnavailable,
+                    // Télé : la ligne « à venir » se sélectionne aussi, pour
+                    // pouvoir lire la suite du programme.
+                    onUpcoming: isTv ? _explainUpcoming : null,
+                    autofocus:
+                        isTv && i == (current < 0 ? 0 : current),
                   ),
                 ),
         ),
@@ -203,6 +219,8 @@ class _ProgramRow extends StatelessWidget {
   final VoidCallback onReplay;
   final VoidCallback onWatchLive;
   final VoidCallback onUnavailable;
+  final VoidCallback? onUpcoming;
+  final bool autofocus;
 
   const _ProgramRow({
     required this.program,
@@ -211,6 +229,8 @@ class _ProgramRow extends StatelessWidget {
     required this.onReplay,
     required this.onWatchLive,
     required this.onUnavailable,
+    this.onUpcoming,
+    this.autofocus = false,
   });
 
   @override
@@ -230,8 +250,9 @@ class _ProgramRow extends StatelessWidget {
           ProgramStatus.replay => onReplay,
           ProgramStatus.live => onWatchLive,
           ProgramStatus.unavailable => onUnavailable,
-          ProgramStatus.upcoming => null,
+          ProgramStatus.upcoming => onUpcoming,
         },
+        autofocus: autofocus,
         child: Padding(
           // Sur ordinateur, la barre de défilement reste visible à droite.
           padding: EdgeInsets.only(left: 16, right: isDesktop ? 30 : 16),
@@ -291,7 +312,11 @@ class _ProgramRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              _action(theme, muted),
+              // Télé : OK sur la ligne suffit, un seul arrêt par programme.
+              if (isTv)
+                ExcludeFocus(child: _action(theme, muted))
+              else
+                _action(theme, muted),
             ],
           ),
         ),

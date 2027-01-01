@@ -11,6 +11,8 @@ import 'package:provider/provider.dart';
 import '../../../../controllers/playlist_controller.dart';
 import '../../models/m3u_item.dart';
 import '../../utils/show_loading_dialog.dart';
+import '../../tv/tv_focus.dart';
+import '../../tv/tv_mode.dart';
 
 class NewM3uPlaylistScreen extends StatefulWidget {
   const NewM3uPlaylistScreen({super.key});
@@ -115,8 +117,11 @@ class NewM3uPlaylistScreenState extends State<NewM3uPlaylistScreen> {
                   SizedBox(height: 32),
                   _buildPlaylistNameField(colorScheme),
                   SizedBox(height: 20),
-                  _buildSourceTypeSelector(colorScheme),
-                  SizedBox(height: 20),
+                  // Une télé n'a pas de fichiers à choisir : lien seulement.
+                  if (!isTv) ...[
+                    _buildSourceTypeSelector(colorScheme),
+                    SizedBox(height: 20),
+                  ],
                   _isUrlSource
                       ? _buildUrlField(colorScheme)
                       : _buildFilePickerField(colorScheme),
@@ -184,31 +189,35 @@ class NewM3uPlaylistScreenState extends State<NewM3uPlaylistScreen> {
           ),
         ),
         SizedBox(height: 8),
-        TextFormField(
-          controller: _nameController,
-          decoration: InputDecoration(
-            hintText: context.loc.playlist_name_hint,
-            prefixIcon: Icon(Icons.playlist_add, color: colorScheme.primary),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outline),
+        TvField(
+          builder: (context, node, readOnly) => TextFormField(
+            focusNode: node,
+            readOnly: readOnly,
+            controller: _nameController,
+            decoration: InputDecoration(
+              hintText: context.loc.playlist_name_hint,
+              prefixIcon: Icon(Icons.playlist_add, color: colorScheme.primary),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colorScheme.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colorScheme.primary, width: 2),
+              ),
+              filled: true,
+              fillColor: colorScheme.surface,
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: colorScheme.surface,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return context.loc.playlist_name_required;
+              }
+              if (value.trim().length < 2) {
+                return context.loc.playlist_name_min_length;
+              }
+              return null;
+            },
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return context.loc.playlist_name_required;
-            }
-            if (value.trim().length < 2) {
-              return context.loc.playlist_name_min_length;
-            }
-            return null;
-          },
         ),
       ],
     );
@@ -331,39 +340,43 @@ class NewM3uPlaylistScreenState extends State<NewM3uPlaylistScreen> {
           ),
         ),
         SizedBox(height: 8),
-        TextFormField(
-          controller: _urlController,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            hintText: context.loc.m3u_url_hint,
-            prefixIcon: Icon(Icons.link, color: colorScheme.primary),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outline),
+        TvField(
+          builder: (context, node, readOnly) => TextFormField(
+            focusNode: node,
+            readOnly: readOnly,
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              hintText: context.loc.m3u_url_hint,
+              prefixIcon: Icon(Icons.link, color: colorScheme.primary),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colorScheme.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colorScheme.primary, width: 2),
+              ),
+              filled: true,
+              fillColor: colorScheme.surface,
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: colorScheme.surface,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return context.loc.m3u_url_required;
+              }
+
+              final uri = Uri.tryParse(value.trim());
+              if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
+                return context.loc.url_format_error;
+              }
+
+              if (!['http', 'https'].contains(uri.scheme)) {
+                return context.loc.url_scheme_error;
+              }
+
+              return null;
+            },
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return context.loc.m3u_url_required;
-            }
-
-            final uri = Uri.tryParse(value.trim());
-            if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
-              return context.loc.url_format_error;
-            }
-
-            if (!['http', 'https'].contains(uri.scheme)) {
-              return context.loc.url_scheme_error;
-            }
-
-            return null;
-          },
         ),
       ],
     );

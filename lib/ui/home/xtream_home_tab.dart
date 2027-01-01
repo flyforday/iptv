@@ -16,6 +16,7 @@ import '../../utils/navigate_by_content_type.dart';
 import '../app_routes.dart';
 import '../../utils/title_cleaner.dart';
 import 'home_feed.dart';
+import '../../tv/tv_mode.dart';
 
 /// Onglet Accueil pour un compte Xtream : charge les données puis affiche
 /// [HomeFeedView]. Se met à jour au retour d'un autre écran (après avoir
@@ -173,7 +174,7 @@ class _XtreamHomeTabState extends State<XtreamHomeTab> with RouteAware {
     return HomeFeedView(
       data: data,
       heroInList: _heroInList,
-      topInset: MediaQuery.paddingOf(context).top + 56,
+      topInset: MediaQuery.paddingOf(context).top + (isTv ? 20 : 56),
       onRefresh: _load,
       actions: HomeFeedActions(
         openItem: (item) => navigateByContentType(context, item),

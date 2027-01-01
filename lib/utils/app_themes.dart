@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../tv/tv_mode.dart';
+
 /// Couleurs de la marque Lemaire TV.
 class AppColors {
   static const Color pink = Color(0xFFFF2E7E);
@@ -23,8 +25,95 @@ class AppColors {
 class AppThemes {
   static const String fontFamily = 'Inter';
 
-  static final ThemeData lightTheme = _build(Brightness.light);
-  static final ThemeData darkTheme = _build(Brightness.dark);
+  static final ThemeData _light = _build(Brightness.light);
+  static final ThemeData _dark = _build(Brightness.dark);
+  static final ThemeData _tvLight = _forTv(_light);
+  static final ThemeData _tvDark = _forTv(_dark);
+
+  static ThemeData get lightTheme => isTv ? _tvLight : _light;
+  static ThemeData get darkTheme => isTv ? _tvDark : _dark;
+
+  /// Sur une télé, l'élément sélectionné à la télécommande doit se voir de
+  /// loin : contour épais sur les boutons, fond rose sur les lignes.
+  static ThemeData _forTv(ThemeData base) {
+    final dark = base.brightness == Brightness.dark;
+    final ring = dark ? Colors.white : AppColors.pinkDark;
+    BorderSide side(Set<WidgetState> states, BorderSide normal) =>
+        states.contains(WidgetState.focused)
+        ? BorderSide(color: dark ? ring : const Color(0xFF16141A), width: 3)
+        : normal;
+    final none = WidgetStateProperty.resolveWith(
+      (states) => side(states, BorderSide.none),
+    );
+    final outline = WidgetStateProperty.resolveWith(
+      (states) =>
+          side(states, BorderSide(color: base.colorScheme.outline, width: 1.2)),
+    );
+    final pinkWhenFocused = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.focused) ? AppColors.pink : null,
+    );
+    final whiteWhenFocused = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.focused) ? Colors.white : null,
+    );
+    return base.copyWith(
+      focusColor: AppColors.pink.withValues(alpha: dark ? 0.55 : 0.28),
+      filledButtonTheme: FilledButtonThemeData(
+        style: base.filledButtonTheme.style?.copyWith(side: none),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: base.elevatedButtonTheme.style?.copyWith(side: none),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: base.outlinedButtonTheme.style?.copyWith(
+          side: outline,
+          backgroundColor: pinkWhenFocused,
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? Colors.white
+                : base.colorScheme.onSurface,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style:
+            TextButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: const TextStyle(
+                fontFamily: fontFamily,
+                fontWeight: FontWeight.w600,
+              ),
+            ).copyWith(
+              backgroundColor: pinkWhenFocused,
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? Colors.white
+                    : AppColors.pink,
+              ),
+            ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: pinkWhenFocused,
+          foregroundColor: whiteWhenFocused,
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => side(states, BorderSide(color: base.colorScheme.outline)),
+        ),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: ring, width: 3),
+        ),
+      ),
+    );
+  }
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
